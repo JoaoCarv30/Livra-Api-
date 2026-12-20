@@ -1,0 +1,9 @@
+{
+  "profiles": {
+    "WebApi": {
+      "commandName": "Project",
+      "applicationUrl": "https://localhost:7143",
+      "environmentVariables": { "ASPNETCORE_ENVIRONMENT": "Development" }
+    }
+  }
+}

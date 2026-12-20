@@ -1,0 +1,174 @@
+@using System.Net.Http.Json
+@using System.Security.Claims
+@using Infra.CrossCutting.Models.Authentications
+@using Microsoft.AspNetCore.Components.Web
+@inject HttpClient Http
+
+<header>Livra</header>
+<h1>@Titles[page]</h1>
+@if (page == "account")
+{
+    <p>@email</p>
+    <button @onclick='() => Go("changePassword")'>Alterar senha</button>
+    <button @onclick='() => Submit("setup")' disabled="@busy">Configurar autenticação em duas etapas</button>
+    <button class="link" @onclick='() => Submit("logout")' disabled="@busy">Sair</button>
+}
+else if (page == "codes")
+{
+    <p>Guarde os códigos de recuperação em um local seguro. Cada código só funciona uma vez.</p>
+    <pre>@secret</pre>
+    <button @onclick='() => Go("account")'>Concluir</button>
+}
+else if (page != "loading")
+{
+    <form @onsubmit="() => Submit(page)" @onsubmit:preventDefault>
+        <fieldset disabled="@busy">
+            @if (page is not ("changePassword" or "enable"))
+            {
+                <label>E-mail<input type="email" required autocomplete="username" @bind="email" /></label>
+            }
+            @if (page == "enable")
+            {
+                <p>Adicione esta chave ao aplicativo autenticador e digite o código gerado.</p>
+                <code>@secret</code>
+            }
+            @if (page is "confirm" or "resetPassword" or "enable" || second)
+            {
+                <label>@(second ? "Código do aplicativo ou de recuperação" : page == "enable" ? "Código do aplicativo" : "Código enviado por e-mail")
+                    <input required autocomplete="one-time-code" @bind="code" />
+                </label>
+            }
+            @if (page == "changePassword")
+            {
+                <label>Senha atual<input type="password" required autocomplete="current-password" @bind="current" /></label>
+            }
+            @if (page is "login" or "register" or "changePassword" or "resetPassword")
+            {
+                <label>@(page == "login" ? "Senha" : "Nova senha")
+                    <input required type="password" autocomplete='@(page == "login" ? "current-password" : "new-password")' @bind="password" />
+                </label>
+                @if (page != "login")
+                {
+                    <small>Use pelo menos 10 caracteres, com maiúscula, minúscula, número e símbolo.</small>
+                }
+                else
+                {
+                    <label><input type="checkbox" @bind="remember" /> Manter sessão</label>
+                }
+            }
+            <button type="submit">@Titles[page]</button>
+        </fieldset>
+    </form>
+    @if (page == "login")
+    {
+        <button class="link" @onclick='() => Go("register")'>Criar conta</button>
+        <button class="link" @onclick='() => Go("forgotPassword")'>Esqueci minha senha</button>
+        <button class="link" @onclick='() => Go("confirm")'>Confirmar e-mail</button>
+    }
+    else
+    {
+        @if (page == "confirm")
+        {
+            <button class="link" disabled="@busy" @onclick='() => Submit("resendConfirmationEmail")'>Reenviar código</button>
+        }
+        <button class="link" disabled="@busy" @onclick="Back">Voltar</button>
+    }
+}
+<p role="status">@message</p>
+
+@code {
+    private const string Api = "api/authentication/";
+    private string page = "loading", email = "", password = "", current = "", code = "", secret = "", message = "";
+    private bool busy, remember, second;
+    private static readonly Dictionary<string, string> Titles = new()
+    {
+        ["loading"] = "Carregando…", ["account"] = "Minha conta", ["login"] = "Entrar",
+        ["register"] = "Criar conta", ["confirm"] = "Confirmar e-mail", ["forgotPassword"] = "Enviar código",
+        ["resetPassword"] = "Redefinir senha", ["changePassword"] = "Alterar senha",
+        ["enable"] = "Ativar autenticação em duas etapas", ["codes"] = "Códigos de recuperação"
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        Go("login");
+        try
+        {
+            using var response = await Http.GetAsync(Api + "me");
+            if (!response.IsSuccessStatusCode) return;
+            var session = await response.Content.ReadFromJsonAsync<SessionDto>();
+            email = session?.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Email)?.Value ?? "";
+            Go("account");
+        }
+        catch (HttpRequestException) { message = "Não foi possível consultar a sessão."; }
+    }
+
+    private void Back() => Go(page is "enable" or "changePassword" ? "account" : "login");
+
+    private void Go(string next, string info = "")
+    {
+        page = next;
+        message = info;
+        password = current = secret = code = "";
+        remember = second = false;
+    }
+
+    private async Task Submit(string action)
+    {
+        if (busy) return;
+        busy = true;
+        message = "";
+        try
+        {
+            var csrf = await Http.GetFromJsonAsync<Dictionary<string, string>>(Api + "csrf");
+            object data = action switch
+            {
+                "login" => new LoginDto(email, password, remember, code.Length == 6 ? code : null,
+                    code.Length > 6 ? code : null),
+                "register" => new RegisterDto(email, password),
+                "confirm" => new ConfirmDto(email, code),
+                "changePassword" => new ChangePasswordDto(current, password),
+                "resetPassword" => new ResetPasswordDto(email, code, password),
+                "enable" => new CodeDto(code),
+                _ => new EmailDto(email)
+            };
+            using var request = new HttpRequestMessage(HttpMethod.Post, Api + action)
+                { Content = JsonContent.Create(data, data.GetType()) };
+            request.Headers.Add("X-CSRF-TOKEN", csrf!["token"]);
+            using var response = await Http.SendAsync(request);
+            if (!response.IsSuccessStatusCode)
+            {
+                message = (int)response.StatusCode switch
+                {
+                    429 => "Aguarde um minuto e tente novamente.",
+                    >= 500 => "Serviço indisponível. Tente novamente mais tarde.",
+                    _ when action == "setup" => "Verifique se a autenticação em duas etapas já está ativa.",
+                    _ => "Confira os dados e tente novamente."
+                };
+                return;
+            }
+            switch (action)
+            {
+                case "login":
+                    second = (await response.Content.ReadFromJsonAsync<AuthenticationDto>())!.Is2FactorRequired;
+                    if (!second) Go("account");
+                    break;
+                case "register":
+                case "resendConfirmationEmail": Go("confirm"); break;
+                case "forgotPassword": Go("resetPassword"); break;
+                case "setup":
+                    Go("enable");
+                    secret = (await response.Content.ReadFromJsonAsync<Dictionary<string, string>>())!["key"];
+                    break;
+                case "enable":
+                    Go("codes");
+                    secret = string.Join("\n", (await response.Content.ReadFromJsonAsync<string[]>())!);
+                    break;
+                case "changePassword": Go("account", "Senha alterada."); break;
+                case "logout": email = ""; Go("login"); break;
+                default: Go("login", "Tudo certo. Entre com sua senha."); break;
+            }
+        }
+        catch (HttpRequestException) { message = "Não foi possível acessar o serviço."; }
+        finally { busy = false; }
+    }
+}

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../Domain/Domain.csproj" />
+    <ProjectReference Include="../Infra.CrossCutting.Models/Infra.CrossCutting.Models.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Integration.EmailSender\Integration.EmailSender.csproj" />
+  </ItemGroup>
+</Project>
