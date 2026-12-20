@@ -8,6 +8,8 @@ public sealed class UserMap : IEntityTypeConfiguration<User>
 {
     public void Configure(EntityTypeBuilder<User> builder)
     {
+        builder.ToTable("User");
+
         builder.Property(x => x.Email).IsRequired();
         builder.Property(x => x.PhoneNumber).IsRequired(false);
         builder.Property(x => x.Name).IsRequired(false);
