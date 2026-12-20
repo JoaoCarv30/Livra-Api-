@@ -58,3 +58,49 @@ Abra https://localhost:7143, crie uma conta e cole o código recebido por e-mail
 - O login recebe e-mail e senha. Se Is2FactorRequired for verdadeiro, repita o login com TwoFactorCode ou TwoFactorRecoveryCode. O logout encerra a sessão local. Troca e redefinição de senha invalidam as demais sessões.
 - Antes de expor a API, revise limites de requisições por IP e configuração de proxies confiáveis conforme a infraestrutura.
 - A licença da fonte Lato está em WebApp/wwwroot/fonts/lato/OFL.txt.
+
+## CRUD da API
+
+As rotas exigem autenticação pelo cookie do Identity. Para POST, PUT e DELETE, obtenha o token em
+`GET /api/authentication/csrf` após o login e envie o valor de `token` no cabeçalho `X-CSRF-TOKEN`.
+O papel `Admin` é uma função do Identity, independente do tipo de conta. O cadastro público não concede esse papel.
+
+| Recurso em `/api/` | Consulta | Criação, edição e exclusão |
+| --- | --- | --- |
+| `authors`, `books`, `publishers`, `accountTypes` | Autenticados | Admin |
+| `users` | Admin | Admin |
+| `userBooks`, `readingSessions` | Proprietário | Proprietário |
+| `posts`, `comments` | Autenticados | Autor do registro |
+
+Cada recurso oferece GET e POST na coleção, além de GET, PUT e DELETE em `/api/{recurso}/{id}`.
+O GET da coleção aceita `?offset=0&limit=25` com limite máximo de 100 itens. O POST devolve 201 com o
+registro e o cabeçalho Location. PUT substitui os campos editáveis e, como DELETE, retorna 204.
+Dados inválidos retornam 400, registros ausentes ou fora do escopo retornam 404 e conflitos retornam 409.
+
+Os contratos de entrada e saída ficam em `Application/Crud`. O servidor define a autoria e as datas de criação.
+Para adicionar um livro à própria biblioteca, envie um POST para `/api/userBooks` com o ID de um livro cadastrado.
+
+```json
+{
+  "bookId": "59e38f54-5f07-434e-8fa2-b9e144511f08",
+  "readingStatus": 1,
+  "currentPage": 12
+}
+```
+
+Os valores de `readingStatus` são 0 (quero ler), 1 (lendo), 2 (concluído), 3 (pausado) e 4 (abandonado).
+Use datas com fuso horário nas sessões de leitura. As notas dos posts são opcionais e vão de 1 a 5.
+Em edições, mantenha o livro da biblioteca, o vínculo da sessão e o post e comentário pai de uma resposta.
+O cadastro público e os fluxos de senha permanecem em `/api/authentication`. A criação administrativa de
+usuários também envia e-mail de confirmação e requer SMTP configurado.
+
+## Postman
+
+Importe a [coleção Livra](postman/Livra.postman_collection.json) e inicie a WebApi com o perfil HTTPS.
+A variável `baseUrl` aponta para `https://localhost:7143/api`. Configure `email` e `password` localmente
+no Postman e execute **Autenticação → Entrar** com uma conta confirmada. Mantenha os cookies habilitados.
+A coleção busca o token CSRF antes de cada escrita e salva os IDs retornados pelas criações.
+
+Execute as requisições individualmente em desenvolvimento. A coleção inclui exclusões, alteração de senha e
+ativação de segundo fator. Para criar um livro, crie primeiro o autor e a editora ou informe `authorId` e
+`publisherId` existentes. Use uma conta com o papel Admin para essas operações de escrita.

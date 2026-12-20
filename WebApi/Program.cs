@@ -7,7 +7,11 @@ var builder = WebApplication.CreateBuilder(args);
 var services = builder.Services;
 services.AddInfrastructure(builder.Configuration);
 services.AddCustomAuthentication();
-services.AddControllersWithViews(options => options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
+services.AddControllersWithViews(options =>
+{
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+    options.Filters.Add<CrudExceptionFilter>();
+});
 services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = 429;

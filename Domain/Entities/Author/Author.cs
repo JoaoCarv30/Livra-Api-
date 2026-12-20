@@ -1,6 +1,6 @@
 namespace Domain.Entities;
 
-public sealed class Author
+public sealed class Author : IEntity
 {
     public Guid Id { get; set; }
     public string Name { get; set; } = null!;

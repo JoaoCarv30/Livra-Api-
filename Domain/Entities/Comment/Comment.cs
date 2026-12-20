@@ -1,6 +1,6 @@
 namespace Domain.Entities;
 
-public sealed class Comment
+public sealed class Comment : IEntity
 {
     public Guid Id { get; set; }
     public Guid PostId { get; set; }

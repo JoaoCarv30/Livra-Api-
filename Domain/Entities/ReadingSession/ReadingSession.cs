@@ -1,6 +1,6 @@
 namespace Domain.Entities;
 
-public sealed class ReadingSession
+public sealed class ReadingSession : IEntity
 {
     public Guid Id { get; set; }
     public Guid UserBookId { get; set; }

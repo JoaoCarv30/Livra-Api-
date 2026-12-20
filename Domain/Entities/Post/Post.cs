@@ -2,7 +2,7 @@ using Domain.Enums;
 
 namespace Domain.Entities;
 
-public sealed class Post
+public sealed class Post : IEntity
 {
     public Guid Id { get; set; }
     public Guid UserId { get; set; }
