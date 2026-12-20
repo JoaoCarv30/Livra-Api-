@@ -15,12 +15,13 @@ using Xunit;
 
 namespace Tests;
 
-public sealed class TestHost : WebApplicationFactory<Program>, IEmailSender
+public sealed class TestHost(string environment = "Testing") : WebApplicationFactory<Program>, IEmailSender
 {
     public string Code { get; private set; } = "";
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseEnvironment(environment);
         var database = Guid.NewGuid().ToString();
         builder.ConfigureServices(services =>
         {
@@ -55,6 +56,18 @@ public class AuthenticationTests : IDisposable
         using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) };
         request.Headers.Add("X-CSRF-TOKEN", csrf!["token"]);
         return await browser.SendAsync(request);
+    }
+
+    [Fact]
+    public async Task DevelopmentAllowsLoginWithoutSendingEmail()
+    {
+        using var local = new TestHost("Development");
+        using var browser = local.CreateClient(new() { BaseAddress = new Uri("https://localhost/api/authentication/") });
+        var registration = await Post("register", new RegisterDto(Email, password), browser);
+        Assert.Equal(HttpStatusCode.Accepted, registration.StatusCode);
+        Assert.Empty(local.Code);
+        (await Post("login", new LoginDto(Email, password), browser)).EnsureSuccessStatusCode();
+        (await browser.GetAsync("me")).EnsureSuccessStatusCode();
     }
 
     private async Task Register()

@@ -16,7 +16,7 @@ namespace Infra.CrossCutting.IoC;
 
 public static class DependencyInjection
 {
-    public static void AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    public static void AddInfrastructure(this IServiceCollection services, IConfiguration configuration, bool skipEmail = false)
     {
         services.AddDbContext<BaseContext>(options => options.UseNpgsql(
             configuration.GetConnectionString("Default") ??
@@ -53,10 +53,11 @@ public static class DependencyInjection
         services.AddScoped<UserService>();
         services.AddScoped<UserAppService>();
 
+        services.AddSingleton(new AuthenticationEmailOptions(Enabled: !skipEmail));
         services.AddIdentity<User, IdentityRole<Guid>>(options =>
         {
             options.User.RequireUniqueEmail = true;
-            options.SignIn.RequireConfirmedEmail = true;
+            options.SignIn.RequireConfirmedEmail = !skipEmail;
             options.Password.RequiredLength = 10;
             options.Lockout.MaxFailedAccessAttempts = 5;
         }).AddEntityFrameworkStores<BaseContext>().AddDefaultTokenProviders();

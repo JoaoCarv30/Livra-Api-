@@ -22,7 +22,7 @@ dotnet test --no-build
 
 ## Executar localmente
 
-Prepare um banco PostgreSQL exclusivo e um servidor SMTP de desenvolvimento. Configure as variáveis no ambiente do processo. As credenciais ficam fora do Git. Os exemplos abaixo usam um coletor SMTP local sem TLS.
+Prepare um banco PostgreSQL exclusivo. Em Development, o envio de e-mails está temporariamente desativado e o login dispensa confirmação. Para testar o envio e a recuperação de senha, defina `EmailOptions__Enabled=true` e configure o SMTP. Configure as variáveis no ambiente do processo. As credenciais ficam fora do Git. Os exemplos abaixo usam um coletor SMTP local sem TLS.
 
 ```sh
 export ConnectionStrings__Default='Host=localhost;Database=livra;Username=USUARIO;Password=SENHA'
@@ -48,11 +48,11 @@ dotnet dev-certs https --trust
 dotnet run --project WebApi
 ```
 
-Abra https://localhost:7143, crie uma conta e cole o código recebido por e-mail. A senha exige pelo menos 10 caracteres com maiúscula, minúscula, número e símbolo. Em Minha conta, configure o 2FA pela chave manual do aplicativo autenticador e guarde os códigos de recuperação.
+Abra https://localhost:7143, crie uma conta e faça login. Se o envio estiver ativo, confirme o e-mail antes de entrar. A senha exige pelo menos 10 caracteres com maiúscula, minúscula, número e símbolo. Em Minha conta, configure o 2FA pela chave manual do aplicativo autenticador e guarde os códigos de recuperação.
 
 ## Ao reutilizar
 
-- O cadastro é público e exige confirmação de e-mail. Para acesso restrito, proteja também o endpoint de cadastro antes de publicar.
+- O cadastro é público e exige confirmação de e-mail em produção. Para acesso restrito, proteja também o endpoint de cadastro antes de publicar.
 - Altere os nomes dos cookies em WebApi/Configurations/AuthenticationConfig.cs se outras instâncias compartilharem o domínio. Use HTTPS e mantenha as chaves de Data Protection protegidas e persistentes.
 - Para outros clientes, consulte GET /api/authentication/csrf e envie o token no header X-CSRF-TOKEN e os cookies em cada POST. Renove o token após mudança de identidade. GET /api/authentication/me retorna a sessão.
 - O login recebe e-mail e senha. Se Is2FactorRequired for verdadeiro, repita o login com TwoFactorCode ou TwoFactorRecoveryCode. O logout encerra a sessão local. Troca e redefinição de senha invalidam as demais sessões.
@@ -92,7 +92,7 @@ Os valores de `readingStatus` são 0 (quero ler), 1 (lendo), 2 (concluído), 3 (
 Use datas com fuso horário nas sessões de leitura. As notas dos posts são opcionais e vão de 1 a 5.
 Em edições, mantenha o livro da biblioteca, o vínculo da sessão e o post e comentário pai de uma resposta.
 O cadastro público e os fluxos de senha permanecem em `/api/authentication`. A criação administrativa de
-usuários também envia e-mail de confirmação e requer SMTP configurado.
+usuários segue a mesma configuração de envio do cadastro público.
 
 ## Postman
 

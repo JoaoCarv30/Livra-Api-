@@ -5,7 +5,9 @@ using WebApi.Configurations;
 
 var builder = WebApplication.CreateBuilder(args);
 var services = builder.Services;
-services.AddInfrastructure(builder.Configuration);
+// Temporário: manter o cadastro local disponível enquanto não há SMTP.
+var skipEmail = builder.Environment.IsDevelopment() && !builder.Configuration.GetValue<bool>("EmailOptions:Enabled");
+services.AddInfrastructure(builder.Configuration, skipEmail);
 services.AddCustomAuthentication();
 services.AddControllersWithViews(options =>
 {

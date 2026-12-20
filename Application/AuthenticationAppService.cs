@@ -5,8 +5,10 @@ using Microsoft.AspNetCore.Identity;
 
 namespace Application.Services;
 
+public sealed record AuthenticationEmailOptions(bool Enabled);
+
 public sealed class AuthenticationAppService(UserManager<User> users, SignInManager<User> signIn,
-    IEmailSender mail, IPasswordValidator<User> passwords)
+    IEmailSender mail, IPasswordValidator<User> passwords, AuthenticationEmailOptions emailOptions)
 {
     public async Task<bool> Register(RegisterDto dto)
     {
@@ -21,6 +23,8 @@ public sealed class AuthenticationAppService(UserManager<User> users, SignInMana
 
     public async Task SendCode(string email, bool confirmation)
     {
+        if (!emailOptions.Enabled) return;
+
         var user = await users.FindByEmailAsync(email);
         if (user is null || user.EmailConfirmed == confirmation) return;
 
