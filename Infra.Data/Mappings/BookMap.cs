@@ -13,9 +13,14 @@ public sealed class BookMap : IEntityTypeConfiguration<Book>
         builder.Property(x => x.Title).IsRequired();
         builder.Property(x => x.Subtitle).IsRequired(false);
         builder.Property(x => x.Description).IsRequired(false);
-        builder.Property(x => x.CoverImageUrl).IsRequired(false);
+        builder.Property(x => x.Isbn10).IsRequired(false);
+        builder.Property(x => x.Isbn13).IsRequired(false);
+        builder.Property(x => x.CoverImageObjectKey).IsRequired(false);
+        builder.Property(x => x.CoverImageSourceUrl).IsRequired(false);
         builder.Property(x => x.PublishedDate).HasColumnType("date");
         builder.Property(x => x.Language).IsRequired(false);
+        builder.Property(x => x.SourceId).IsRequired(false);
+        builder.Property(x => x.Source).HasConversion<SourceEnumConverter>().IsRequired();
         builder.Property(x => x.CreatedAt).HasColumnType("date");
 
         builder.HasOne(x => x.Author)

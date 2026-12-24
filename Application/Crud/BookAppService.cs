@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Domain.Entities;
+using Domain.Enums;
 using Domain.Services;
 
 namespace Application.Crud;
@@ -10,10 +11,15 @@ public sealed record BookInput(
     [Required] string Title,
     string? Subtitle,
     string? Description,
-    string? CoverImageUrl,
+    string? Isbn10,
+    string? Isbn13,
+    string? CoverImageObjectKey,
+    string? CoverImageSourceUrl,
     int? PageCount,
     DateOnly? PublishedDate,
-    string? Language);
+    string? Language,
+    string? SourceId = null,
+    SourceEnum Source = SourceEnum.Manual);
 
 public sealed record BookDto(
     Guid Id,
@@ -22,19 +28,25 @@ public sealed record BookDto(
     string Title,
     string? Subtitle,
     string? Description,
-    string? CoverImageUrl,
+    string? Isbn10,
+    string? Isbn13,
+    string? CoverImageObjectKey,
+    string? CoverImageSourceUrl,
     int? PageCount,
     DateOnly? PublishedDate,
     string? Language,
-    DateOnly CreatedAt);
+    DateOnly CreatedAt,
+    string? SourceId,
+    SourceEnum Source);
 
 public sealed class BookAppService(BookService service)
     : CrudAppService<Book, BookInput, BookDto>(service)
 {
     protected override BookDto ToDto(Book item) => new(
         item.Id, item.AuthorId, item.PublisherId, item.Title, item.Subtitle,
-        item.Description, item.CoverImageUrl, item.PageCount, item.PublishedDate, item.Language,
-        item.CreatedAt);
+        item.Description, item.Isbn10, item.Isbn13, item.CoverImageObjectKey, item.CoverImageSourceUrl,
+        item.PageCount, item.PublishedDate, item.Language,
+        item.CreatedAt, item.SourceId, item.Source);
 
     protected override void Apply(BookInput input, Book item, bool creating)
     {
@@ -43,9 +55,14 @@ public sealed class BookAppService(BookService service)
         item.Title = input.Title.Trim();
         item.Subtitle = input.Subtitle?.Trim();
         item.Description = input.Description?.Trim();
-        item.CoverImageUrl = input.CoverImageUrl?.Trim();
+        item.Isbn10 = input.Isbn10?.Trim();
+        item.Isbn13 = input.Isbn13?.Trim();
+        item.CoverImageObjectKey = input.CoverImageObjectKey?.Trim();
+        item.CoverImageSourceUrl = input.CoverImageSourceUrl?.Trim();
         item.PageCount = input.PageCount;
         item.PublishedDate = input.PublishedDate;
         item.Language = input.Language?.Trim();
+        item.SourceId = input.SourceId?.Trim();
+        item.Source = input.Source;
     }
 }

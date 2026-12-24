@@ -60,6 +60,13 @@ namespace Infra.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SourceId")
+                        .HasColumnType("text");
+
                     b.HasKey("Id");
 
                     b.ToTable("Author", (string)null);
@@ -74,13 +81,22 @@ namespace Infra.Data.Migrations
                     b.Property<Guid>("AuthorId")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("CoverImageUrl")
+                    b.Property<string>("CoverImageObjectKey")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CoverImageSourceUrl")
                         .HasColumnType("text");
 
                     b.Property<DateOnly>("CreatedAt")
                         .HasColumnType("date");
 
                     b.Property<string>("Description")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Isbn10")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Isbn13")
                         .HasColumnType("text");
 
                     b.Property<string>("Language")
@@ -94,6 +110,13 @@ namespace Infra.Data.Migrations
 
                     b.Property<Guid>("PublisherId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SourceId")
+                        .HasColumnType("text");
 
                     b.Property<string>("Subtitle")
                         .HasColumnType("text");
@@ -198,6 +221,13 @@ namespace Infra.Data.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SourceId")
                         .HasColumnType("text");
 
                     b.HasKey("Id");

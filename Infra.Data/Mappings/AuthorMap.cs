@@ -12,6 +12,8 @@ public sealed class AuthorMap : IEntityTypeConfiguration<Author>
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Name).IsRequired();
         builder.Property(x => x.Biography).IsRequired(false);
+        builder.Property(x => x.SourceId).IsRequired(false);
+        builder.Property(x => x.Source).HasConversion<SourceEnumConverter>().IsRequired();
         builder.Property(x => x.CreatedAt).HasColumnType("date");
     }
 }

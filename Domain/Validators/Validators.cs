@@ -22,6 +22,7 @@ public sealed class AuthorValidator : IValidator<Author>
 {
     public Task Validate(Author item, Guid actor, CancellationToken ct)
     {
+        if (!Enum.IsDefined(item.Source)) throw new ValidationException("Origem inválida.");
         if (string.IsNullOrWhiteSpace(item.Name)) throw new ValidationException("Informe o nome do autor.");
         return Task.CompletedTask;
     }
@@ -31,6 +32,7 @@ public sealed class PublisherValidator : IValidator<Publisher>
 {
     public Task Validate(Publisher item, Guid actor, CancellationToken ct)
     {
+        if (!Enum.IsDefined(item.Source)) throw new ValidationException("Origem inválida.");
         if (string.IsNullOrWhiteSpace(item.Name)) throw new ValidationException("Informe o nome da editora.");
         if (item.Cnpj is { } cnpj)
         {
@@ -56,9 +58,10 @@ public sealed class BookValidator(IRepository<Author> authors, IRepository<Publi
 {
     public async Task Validate(Book book, Guid actor, CancellationToken ct)
     {
+        if (!Enum.IsDefined(book.Source)) throw new ValidationException("Origem inválida.");
         if (string.IsNullOrWhiteSpace(book.Title) || book.PageCount is <= 0)
             throw new ValidationException("Informe título e, se preenchida, uma quantidade positiva de páginas.");
-        if (book.CoverImageUrl is { } url && (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+        if (book.CoverImageSourceUrl is { } url && (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
             uri.Scheme is not ("http" or "https")))
             throw new ValidationException("URL de capa inválida.");
         if (!await authors.Exists(x => x.Id == book.AuthorId, ct) ||

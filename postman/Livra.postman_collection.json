@@ -1272,7 +1272,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"authorId\": \"{{authorId}}\",\n  \"publisherId\": \"{{publisherId}}\",\n  \"title\": \"Dom Casmurro\",\n  \"subtitle\": null,\n  \"description\": null,\n  \"coverImageUrl\": null,\n  \"pageCount\": 256,\n  \"publishedDate\": null,\n  \"language\": \"pt-BR\"\n}",
+              "raw": "{\n  \"authorId\": \"{{authorId}}\",\n  \"publisherId\": \"{{publisherId}}\",\n  \"title\": \"Dom Casmurro\",\n  \"subtitle\": null,\n  \"description\": null,\n  \"coverImageSourceUrl\": null,\n  \"pageCount\": 256,\n  \"publishedDate\": null,\n  \"language\": \"pt-BR\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1343,7 +1343,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"authorId\": \"{{authorId}}\",\n  \"publisherId\": \"{{publisherId}}\",\n  \"title\": \"Dom Casmurro\",\n  \"subtitle\": null,\n  \"description\": \"Romance narrado por Bento Santiago.\",\n  \"coverImageUrl\": null,\n  \"pageCount\": 256,\n  \"publishedDate\": null,\n  \"language\": \"pt-BR\"\n}",
+              "raw": "{\n  \"authorId\": \"{{authorId}}\",\n  \"publisherId\": \"{{publisherId}}\",\n  \"title\": \"Dom Casmurro\",\n  \"subtitle\": null,\n  \"description\": \"Romance narrado por Bento Santiago.\",\n  \"coverImageSourceUrl\": null,\n  \"pageCount\": 256,\n  \"publishedDate\": null,\n  \"language\": \"pt-BR\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
