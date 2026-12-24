@@ -5,6 +5,7 @@
     <ProjectReference Include="../Infra.CrossCutting.Models/Infra.CrossCutting.Models.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../Integration.BookExtractor/Integration.BookExtractor.csproj" />
     <ProjectReference Include="..\Integration.EmailSender\Integration.EmailSender.csproj" />
   </ItemGroup>
 </Project>

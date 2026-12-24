@@ -19,9 +19,20 @@ public class Repository<T>(BaseContext db) : IRepository<T> where T : class, IEn
     public Task<bool> Exists(Expression<Func<T, bool>> predicate, CancellationToken ct) =>
         items.AnyAsync(predicate, ct);
 
-    public Task Add(T item, CancellationToken ct)
+    public void StageCreation(T item)
     {
         items.Add(item);
+    }
+
+    public async Task<bool> ExistsIncludingPending(Guid id, CancellationToken cancellationToken)
+    {
+        var entity = await items.FindAsync([id], cancellationToken);
+        return entity != null && db.Entry(entity).State != EntityState.Deleted;
+    }
+
+    public Task Add(T item, CancellationToken ct)
+    {
+        StageCreation(item);
         return Save(item, ct);
     }
 

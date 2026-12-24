@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Domain.Entities;
+using Domain.Enums;
 using Domain.Repositories;
 using Domain.Validators;
 
@@ -17,6 +18,36 @@ public sealed class AccountTypeService(IRepository<AccountType> repository, IVal
 public sealed class AuthorService(IRepository<Author> repository, IValidator<Author> validator)
     : CrudService<Author>(repository, validator)
 {
+    public async Task<Author> FindOrStageForBook(Guid actor, string name, string? biography,
+        SourceEnum source, string? sourceId, CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(sourceId))
+        {
+            var matchingAuthor = await FindFirst(author => author.Source == source && author.SourceId == sourceId,
+                cancellationToken);
+            if (matchingAuthor != null)
+            {
+                return matchingAuthor;
+            }
+        }
+
+        var normalizedName = name.Trim().ToUpperInvariant();
+        var existingAuthor = await FindFirst(author => author.Name.Trim().ToUpper() == normalizedName &&
+            (sourceId == null || author.Source != source || author.SourceId == null), cancellationToken);
+        if (existingAuthor != null)
+        {
+            return existingAuthor;
+        }
+
+        return await StageCreation(actor, author =>
+        {
+            author.Name = name.Trim();
+            author.Biography = biography;
+            author.Source = source;
+            author.SourceId = sourceId;
+        }, cancellationToken);
+    }
+
     protected override void Prepare(Author item, Guid actor, bool creating)
     {
         if (creating) item.CreatedAt = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -24,11 +55,42 @@ public sealed class AuthorService(IRepository<Author> repository, IValidator<Aut
 }
 
 public sealed class PublisherService(IRepository<Publisher> repository, IValidator<Publisher> validator)
-    : CrudService<Publisher>(repository, validator);
+    : CrudService<Publisher>(repository, validator)
+{
+    public async Task<Publisher> FindOrStageForBook(Guid actor, string name, SourceEnum source,
+        string? sourceId, CancellationToken cancellationToken)
+    {
+        var normalizedName = name.Trim().ToUpperInvariant();
+        var existingPublisher = await FindFirst(publisher => publisher.Name.Trim().ToUpper() == normalizedName,
+            cancellationToken);
+        if (existingPublisher != null)
+        {
+            return existingPublisher;
+        }
+
+        return await StageCreation(actor, publisher =>
+        {
+            publisher.Name = name.Trim();
+            publisher.Source = source;
+            publisher.SourceId = sourceId;
+        }, cancellationToken);
+    }
+}
 
 public sealed class BookService(IRepository<Book> repository, IValidator<Book> validator)
     : CrudService<Book>(repository, validator)
 {
+    public Task<Book?> FindByTitle(string title, CancellationToken cancellationToken)
+    {
+        var normalizedTitle = title.Trim().ToUpperInvariant();
+        return FindFirst(book => book.Title.Trim().ToUpper() == normalizedTitle, cancellationToken);
+    }
+
+    public Task<Book?> FindBySource(SourceEnum source, string sourceId, CancellationToken cancellationToken)
+    {
+        return FindFirst(book => book.Source == source && book.SourceId == sourceId, cancellationToken);
+    }
+
     protected override void Prepare(Book item, Guid actor, bool creating)
     {
         if (creating) item.CreatedAt = DateOnly.FromDateTime(DateTime.UtcNow);

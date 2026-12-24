@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Domain.Entities;
+using Domain.Enums;
+using Domain.Validators;
 using Infra.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,12 +13,185 @@ namespace Tests;
 
 public sealed class CrudTests : IDisposable
 {
-    private readonly TestHost host = new();
+    private readonly LibraryHandler library = new();
+    private readonly TestHost host;
+
+    public CrudTests() => host = new TestHost(openLibrary: library);
+
+    private sealed class LibraryHandler : HttpMessageHandler
+    {
+        public int Calls { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Calls++;
+            var json = request.RequestUri!.AbsolutePath switch
+            {
+                "/search.json" => """
+                    {"docs":[{"key":"/works/OL1W","title":"Dom Casmurro",
+                    "author_name":["Machado de Assis"],"author_key":["OL2A"]}]}
+                    """,
+                "/books/OL63972027M.json" => """
+                    {"key":"/books/OL63972027M","works":[{"key":"/works/OL1W"}],
+                    "number_of_pages":200,"languages":[{"key":"/languages/por"}],"publish_date":"194-"}
+                    """,
+                "/works/OL1W.json" => """
+                    {"key":"/works/OL1W","description":{"value":"Descrição da obra"},"covers":[-1,647501]}
+                    """,
+                "/works/OL1W/editions.json" => """
+                    {"entries":[
+                    {"key":"/books/OL4M","languages":[{"key":"/languages/eng"}],"publishers":["B"],
+                     "covers":[23],"number_of_pages":300,"isbn_13":["9780306406157"]},
+                    {"key":"/books/OL5M","languages":[{"key":"/languages/por"}],"publishers":["C"]},
+                    {"key":"/books/OL3M","languages":[{"key":"/languages/por"}],"title":"Dom Casmurro","publishers":["Editora A"],
+                    "authors":[{"key":"/authors/OL2A"}],"number_of_pages":200}]}
+                    """,
+                _ => throw new InvalidOperationException()
+            };
+            return Task.FromResult(new HttpResponseMessage { Content = new StringContent(json) });
+        }
+    }
+
+    private sealed class RejectChangesValidator<TEntity> : IValidator<TEntity>
+    {
+        public Task Validate(TEntity entity, Guid actor, CancellationToken cancellationToken)
+        {
+            Assert.NotEqual(Guid.Empty, actor);
+            throw new System.ComponentModel.DataAnnotations.ValidationException(typeof(TEntity).Name);
+        }
+    }
+
+    [Theory]
+    [InlineData(typeof(Author))]
+    [InlineData(typeof(Publisher))]
+    [InlineData(typeof(Book))]
+    public async Task GetByNameDoesNotPersistPartialRecordsWhenValidationFails(Type rejectedEntity)
+    {
+        using var validationHost = new TestHost(openLibrary: library, configureServices: services =>
+        {
+            services.AddScoped(typeof(IValidator<>).MakeGenericType(rejectedEntity),
+                typeof(RejectChangesValidator<>).MakeGenericType(rejectedEntity));
+        });
+        using var client = await Login(testHost: validationHost);
+        var response = await client.GetAsync("books/GetByName?name=Dom%20Casmurro");
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains(rejectedEntity.Name, await response.Content.ReadAsStringAsync());
+
+        using var scope = validationHost.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<BaseContext>();
+        Assert.Empty(database.Books);
+        Assert.Empty(database.Authors);
+        Assert.Empty(database.Publishers);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GetByNameImportsOnceAndReusesCatalog(bool hasRelatedRecords)
+    {
+        using var client = await Login();
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BaseContext>();
+        if (hasRelatedRecords)
+        {
+            db.Authors.Add(new Author { Name = "Machado de Assis" });
+            db.Publishers.Add(new Publisher { Name = "Editora A" });
+            await db.SaveChangesAsync();
+        }
+        var book = await client.GetFromJsonAsync<JsonElement>("books/GetByName?name=Dom%20Casmurro");
+        var cached = await client.GetFromJsonAsync<JsonElement>("books/GetByName?name=%20dom%20casmurro%20");
+        Assert.Equal(3, library.Calls);
+        Assert.Equal("Descrição da obra", book.GetProperty("description").GetString());
+        Assert.Contains("/id/647501-L.jpg", book.GetProperty("coverImageSourceUrl").GetString());
+        Assert.Equal(JsonValueKind.Null, book.GetProperty("isbn13").ValueKind);
+        Assert.Equal("OL3M", book.GetProperty("sourceId").GetString());
+        Assert.Equal(book.GetProperty("id").GetGuid(), cached.GetProperty("id").GetGuid());
+        var saved = Assert.Single(db.Books);
+        Assert.Equal(saved.Id, book.GetProperty("id").GetGuid());
+        Assert.Equal(saved.AuthorId, Assert.Single(db.Authors).Id);
+        Assert.Equal(saved.PublisherId, Assert.Single(db.Publishers).Id);
+    }
+
+    [Fact]
+    public async Task GetByNameValidatesExistingBookBeforeSavingMissingFields()
+    {
+        using var validationHost = new TestHost(openLibrary: library, configureServices: services =>
+        {
+            services.AddScoped<IValidator<Book>, RejectChangesValidator<Book>>();
+        });
+        using var client = await Login(testHost: validationHost);
+        using var scope = validationHost.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<BaseContext>();
+        database.Books.Add(new Book
+        {
+            Title = "Dom Casmurro",
+            Source = SourceEnum.OpenLibrary,
+            SourceId = "OL63972027M",
+            Author = new Author { Name = "Machado de Assis" },
+            Publisher = new Publisher { Name = "Editora A" }
+        });
+        await database.SaveChangesAsync();
+        database.ChangeTracker.Clear();
+
+        var response = await client.GetAsync("books/GetByName?name=Dom%20Casmurro");
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var savedBook = Assert.Single(database.Books);
+        Assert.Null(savedBook.Description);
+        Assert.Null(savedBook.CoverImageSourceUrl);
+        Assert.Null(savedBook.PageCount);
+    }
+
+    [Theory]
+    [InlineData(SourceEnum.OpenLibrary)]
+    [InlineData(SourceEnum.Manual)]
+    public async Task GetByNameCompletesSavedBookWithoutReplacingEdition(SourceEnum source)
+    {
+        using var client = await Login();
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BaseContext>();
+        var original = new Book
+        {
+            Title = "Dom Casmurro", PageCount = 404, Source = source,
+            SourceId = source == SourceEnum.OpenLibrary ? "OL63972027M" : null,
+            Author = new Author { Name = "Machado de Assis" },
+            Publisher = new Publisher { Name = "Editora original" },
+            Subtitle = "Local"
+        };
+        db.Books.Add(original);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var result = await client.GetFromJsonAsync<JsonElement>("books/GetByName?name=Dom%20Casmurro");
+        Assert.Equal("Descrição da obra", result.GetProperty("description").GetString());
+        var saved = Assert.Single(db.Books);
+        Assert.Equal(original.Id, saved.Id);
+        Assert.Equal(original.SourceId, saved.SourceId);
+        Assert.Equal(original.AuthorId, saved.AuthorId);
+        Assert.Equal(original.PublisherId, saved.PublisherId);
+        Assert.Equal("Local", saved.Subtitle);
+        Assert.Equal(404, saved.PageCount);
+        Assert.Equal("Descrição da obra", saved.Description);
+        Assert.Equal("https://covers.openlibrary.org/b/id/647501-L.jpg?default=false", saved.CoverImageSourceUrl);
+        Assert.Equal(source == SourceEnum.OpenLibrary ? "por" : null, saved.Language);
+        Assert.Null(saved.PublishedDate);
+        Assert.Equal(2, library.Calls);
+    }
+
+    [Fact]
+    public async Task GetByNameRejectsBlankAndUnrelatedResults()
+    {
+        using var client = await Login();
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("books/GetByName?name=%20")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("books/GetByName?name=Outro")).StatusCode);
+        Assert.Equal(1, library.Calls);
+    }
+
     public void Dispose() => host.Dispose();
 
-    private async Task<HttpClient> Login(bool admin = false)
+    private async Task<HttpClient> Login(bool admin = false, TestHost? testHost = null)
     {
-        using var scope = host.Services.CreateScope();
+        testHost ??= host;
+        using var scope = testHost.Services.CreateScope();
         var services = scope.ServiceProvider;
         await services.GetRequiredService<BaseContext>().Database.EnsureCreatedAsync();
         var users = services.GetRequiredService<UserManager<User>>();
@@ -30,7 +205,7 @@ public sealed class CrudTests : IDisposable
             Assert.True((await roles.CreateAsync(new("Admin"))).Succeeded);
             Assert.True((await users.AddToRoleAsync(user, "Admin")).Succeeded);
         }
-        var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost/api/") });
+        var client = testHost.CreateClient(new() { BaseAddress = new Uri("https://localhost/api/") });
         await SetToken(client);
         (await client.PostAsJsonAsync("authentication/login", new { email, password })).EnsureSuccessStatusCode();
         await SetToken(client);

@@ -39,14 +39,23 @@ public sealed record BookDto(
     string? SourceId,
     SourceEnum Source);
 
-public sealed class BookAppService(BookService service)
+public sealed class BookAppService(BookService service, BookLookupService bookLookupService)
     : CrudAppService<Book, BookInput, BookDto>(service)
 {
-    protected override BookDto ToDto(Book item) => new(
-        item.Id, item.AuthorId, item.PublisherId, item.Title, item.Subtitle,
-        item.Description, item.Isbn10, item.Isbn13, item.CoverImageObjectKey, item.CoverImageSourceUrl,
-        item.PageCount, item.PublishedDate, item.Language,
-        item.CreatedAt, item.SourceId, item.Source);
+    public async Task<BookDto> GetByName(Guid actor, string name, CancellationToken cancellationToken)
+    {
+        var book = await bookLookupService.GetByName(actor, name.Trim(), cancellationToken);
+        return ToDto(book);
+    }
+
+    protected override BookDto ToDto(Book item)
+    {
+        return new BookDto(
+            item.Id, item.AuthorId, item.PublisherId, item.Title, item.Subtitle,
+            item.Description, item.Isbn10, item.Isbn13, item.CoverImageObjectKey, item.CoverImageSourceUrl,
+            item.PageCount, item.PublishedDate, item.Language,
+            item.CreatedAt, item.SourceId, item.Source);
+    }
 
     protected override void Apply(BookInput input, Book item, bool creating)
     {

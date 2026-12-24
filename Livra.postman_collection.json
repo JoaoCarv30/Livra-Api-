@@ -1215,6 +1215,45 @@
       "description": "Leitura autenticada. Apenas Admin pode criar, editar e excluir.",
       "item": [
         {
+          "name": "Buscar por nome (GetByName)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/books/GetByName?name=Dom%20Casmurro",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books",
+                "GetByName"
+              ],
+              "query": [
+                {
+                  "key": "name",
+                  "value": "Dom Casmurro"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Requer login. Se o título não estiver no catálogo, consulta a Open Library e salva o livro, o autor e a editora antes de retornar."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Livro com autor e editora', () => {",
+                  "  const book = pm.response.json();",
+                  "  ['id', 'title', 'authorId', 'publisherId'].forEach(key => pm.expect(book[key]).to.be.a('string').and.not.empty);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Listar",
           "request": {
             "method": "GET",

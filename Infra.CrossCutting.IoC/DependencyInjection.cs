@@ -1,3 +1,4 @@
+using Integration.BookExtractor;
 using Application.Crud;
 using Domain.Repositories;
 using Domain.Services;
@@ -18,6 +19,7 @@ public static class DependencyInjection
 {
     public static void AddInfrastructure(this IServiceCollection services, IConfiguration configuration, bool skipEmail = false)
     {
+        services.AddBookExtractor(configuration);
         services.AddDbContext<BaseContext>(options => options.UseNpgsql(
             configuration.GetConnectionString("Default") ??
             configuration.GetConnectionString("DefaultConnection") ??
@@ -35,6 +37,8 @@ public static class DependencyInjection
         services.AddScoped<PublisherAppService>();
         services.AddScoped<IValidator<Book>, BookValidator>();
         services.AddScoped<BookService>();
+        services.AddMemoryCache();
+        services.AddScoped<BookLookupService>();
         services.AddScoped<BookAppService>();
         services.AddScoped<IValidator<UserBook>, UserBookValidator>();
         services.AddScoped<UserBookService>();

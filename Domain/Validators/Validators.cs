@@ -64,8 +64,8 @@ public sealed class BookValidator(IRepository<Author> authors, IRepository<Publi
         if (book.CoverImageSourceUrl is { } url && (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
             uri.Scheme is not ("http" or "https")))
             throw new ValidationException("URL de capa inválida.");
-        if (!await authors.Exists(x => x.Id == book.AuthorId, ct) ||
-            !await publishers.Exists(x => x.Id == book.PublisherId, ct))
+        if (!await authors.ExistsIncludingPending(book.AuthorId, ct) ||
+            !await publishers.ExistsIncludingPending(book.PublisherId, ct))
             throw new ValidationException("Autor ou editora inexistente.");
         if (book.PageCount is int pages &&
             (await library.Exists(x => x.BookId == book.Id && x.CurrentPage > pages, ct) ||

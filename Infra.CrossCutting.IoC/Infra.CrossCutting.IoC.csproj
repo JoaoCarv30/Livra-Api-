@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../Integration.BookExtractor/Integration.BookExtractor.csproj" />
     <ProjectReference Include="../Application/Application.csproj" />
     <ProjectReference Include="../Infra.Data/Infra.Data.csproj" />
   </ItemGroup>

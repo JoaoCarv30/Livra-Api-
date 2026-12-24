@@ -11,7 +11,7 @@ namespace WebApi.Controllers.Base;
 public abstract class CrudController<T, TInput, TOutput>(CrudAppService<T, TInput, TOutput> app)
     : ControllerBase where T : class, IEntity, new()
 {
-    private Guid Actor => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    protected Guid Actor => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct, [Range(0, int.MaxValue)] int offset = 0,

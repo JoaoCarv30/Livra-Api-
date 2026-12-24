@@ -20,23 +20,57 @@ public abstract class CrudService<T>(IRepository<T> repository, IValidator<T> va
 
     public Task<T> Get(Guid actor, Guid id, CancellationToken ct) => Find(id, ReadScope(actor), ct);
 
-    public async Task<T> Create(Guid actor, Action<T> map, CancellationToken ct)
+    protected async Task<T?> FindFirst(Expression<Func<T, bool>> predicate, CancellationToken cancellationToken)
     {
-        var item = new T { Id = Guid.NewGuid() };
-        map(item);
-        Prepare(item, actor, true);
-        await validator.Validate(item, actor, ct);
-        await repository.Add(item, ct);
-        return item;
+        var matches = await repository.List(predicate, 0, 1, cancellationToken);
+        return matches.FirstOrDefault();
     }
 
-    public async Task Update(Guid actor, Guid id, Action<T> map, CancellationToken ct)
+    private async Task<T> PrepareCreation(Guid actor, Action<T> populate, CancellationToken cancellationToken)
     {
-        var item = await Find(id, WriteScope(actor), ct);
-        map(item);
-        Prepare(item, actor, false);
-        await validator.Validate(item, actor, ct);
-        await repository.Save(item, ct);
+        var entity = new T { Id = Guid.NewGuid() };
+        populate(entity);
+        Prepare(entity, actor, true);
+        await validator.Validate(entity, actor, cancellationToken);
+        return entity;
+    }
+
+    protected async Task<T> StageCreation(Guid actor, Action<T> populate, CancellationToken cancellationToken)
+    {
+        var entity = await PrepareCreation(actor, populate, cancellationToken);
+        repository.StageCreation(entity);
+        return entity;
+    }
+
+    public async Task<T> Create(Guid actor, Action<T> populate, CancellationToken cancellationToken)
+    {
+        var entity = await PrepareCreation(actor, populate, cancellationToken);
+        await repository.Add(entity, cancellationToken);
+        return entity;
+    }
+
+    public async Task Update(Guid actor, Guid id, Action<T> populate, CancellationToken cancellationToken)
+    {
+        await UpdateIfChanged(actor, id, entity =>
+        {
+            populate(entity);
+            return true;
+        }, cancellationToken);
+    }
+
+    public async Task<T> UpdateIfChanged(Guid actor, Guid id, Func<T, bool> applyChanges,
+        CancellationToken cancellationToken)
+    {
+        var entity = await Find(id, WriteScope(actor), cancellationToken);
+        if (!applyChanges(entity))
+        {
+            return entity;
+        }
+
+        Prepare(entity, actor, false);
+        await validator.Validate(entity, actor, cancellationToken);
+        await repository.Save(entity, cancellationToken);
+        return entity;
     }
 
     public async Task Delete(Guid actor, Guid id, CancellationToken ct)

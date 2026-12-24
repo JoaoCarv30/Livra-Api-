@@ -15,7 +15,8 @@ using Xunit;
 
 namespace Tests;
 
-public sealed class TestHost(string environment = "Testing") : WebApplicationFactory<Program>, IEmailSender
+public sealed class TestHost(string environment = "Testing", HttpMessageHandler? openLibrary = null,
+    Action<IServiceCollection>? configureServices = null) : WebApplicationFactory<Program>, IEmailSender
 {
     public string Code { get; private set; } = "";
 
@@ -25,9 +26,12 @@ public sealed class TestHost(string environment = "Testing") : WebApplicationFac
         var database = Guid.NewGuid().ToString();
         builder.ConfigureServices(services =>
         {
+            if (openLibrary != null)
+                services.AddHttpClient("OpenLibrary").ConfigurePrimaryHttpMessageHandler(() => openLibrary);
             services.RemoveAll<IDbContextOptionsConfiguration<BaseContext>>();
             services.AddDbContext<BaseContext>(o => o.UseInMemoryDatabase(database));
             services.AddSingleton<IEmailSender>(this);
+            configureServices?.Invoke(services);
         });
     }
 
