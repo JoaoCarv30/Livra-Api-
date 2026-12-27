@@ -59,6 +59,7 @@ public static class DependencyInjection
         services.AddScoped<BookLookupService>();
         services.AddScoped<BookAppService>();
         services.AddScoped<IValidator<UserBook>, UserBookValidator>();
+        services.AddScoped<IUserBookLibraryRepository, UserBookLibraryRepository>();
         services.AddScoped<UserBookService>();
         services.AddScoped<UserBookAppService>();
         services.AddScoped<IValidator<ReadingSession>, ReadingSessionValidator>();

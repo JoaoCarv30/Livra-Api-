@@ -495,6 +495,38 @@ public sealed partial class CrudTests : IDisposable
     }
 
     [Fact]
+    public async Task UserBookFilterCombinesSearchAndStatusWithinTheSignedInLibrary()
+    {
+        using var reader = await Login();
+        using var scope = host.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<BaseContext>();
+        var userId = database.Users.Single().Id;
+        var book = new Book
+        {
+            Title = "Tudo é Rio",
+            Author = new Author { Name = "Carla Madeira" },
+            Publisher = new Publisher { Name = "Editora" },
+            PageCount = 210
+        };
+        database.UserBooks.AddRange(
+            new UserBook { UserId = userId, Book = book, ReadingStatus = ReadingStatus.Reading, CurrentPage = 88 },
+            new UserBook { UserId = Guid.NewGuid(), Book = book, ReadingStatus = ReadingStatus.Reading, CurrentPage = 21 });
+        await database.SaveChangesAsync();
+
+        const string route = "userBooks/Filter";
+        var item = Assert.Single((await reader.GetFromJsonAsync<JsonElement[]>(
+            route + "?search=MADEIRA&readingStatus=Reading"))!);
+        Assert.Equal("Tudo é Rio", item.GetProperty("bookTitle").GetString());
+        Assert.Equal("Carla Madeira", item.GetProperty("author").GetString());
+        Assert.Equal(88, item.GetProperty("pagesRead").GetInt32());
+        Assert.Equal(210, item.GetProperty("totalPages").GetInt32());
+        Assert.Equal(42, item.GetProperty("progressPercentage").GetInt32());
+
+        Assert.Single((await reader.GetFromJsonAsync<JsonElement[]>(route + "?search=rio"))!);
+        Assert.Empty((await reader.GetFromJsonAsync<JsonElement[]>(route + "?search=rio&readingStatus=Finished"))!);
+    }
+
+    [Fact]
     public async Task GetByUserIdReturnsTheEntireLibraryOnlyToItsOwner()
     {
         using var reader = await Login();

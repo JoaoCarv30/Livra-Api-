@@ -2367,6 +2367,57 @@
       "description": "Acesso restrito à própria biblioteca.",
       "item": [
         {
+          "name": "Filtrar minha biblioteca",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/userBooks/Filter?offset={{offset}}&limit={{limit}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "userBooks",
+                "Filter"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "madeira",
+                  "description": "Busca por título ou autor.",
+                  "disabled": true
+                },
+                {
+                  "key": "readingStatus",
+                  "value": "Reading",
+                  "description": "WantToRead, Reading, Finished, Paused ou Abandoned. Desative para todos.",
+                  "disabled": true
+                },
+                {
+                  "key": "offset",
+                  "value": "{{offset}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "{{limit}}"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Faça login na coleção. Retorna os livros da sessão autenticada, com autor, status, dados da capa, páginas lidas, total e progresso. Ative os filtros opcionais na aba Params."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Buscar por usuário (GetByUserId)",
           "request": {
             "method": "GET",

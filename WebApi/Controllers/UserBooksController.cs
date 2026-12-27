@@ -15,6 +15,14 @@ public sealed class UserBooksController : CrudController<UserBook, UserBookInput
         this.userBookAppService = userBookAppService;
     }
 
+    [HttpGet("Filter")]
+    public async Task<ActionResult<IReadOnlyList<UserBookLibraryDto>>> Filter(
+        [FromQuery] UserBookFilterDto filter, CancellationToken cancellationToken)
+    {
+        var userBooks = await userBookAppService.Filter(Actor, filter, cancellationToken);
+        return Ok(userBooks);
+    }
+
     [HttpGet("GetByUserId")]
     public async Task<ActionResult<IReadOnlyList<UserBookDto>>> GetByUserId(
         [FromQuery, BindRequired] Guid userId, CancellationToken cancellationToken)
