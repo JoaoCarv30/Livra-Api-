@@ -1,4 +1,5 @@
 using Domain.Entities;
+using Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -10,7 +11,7 @@ public sealed class UserBookMap : IEntityTypeConfiguration<UserBook>
     {
         builder.ToTable(nameof(UserBook));
         builder.HasKey(x => x.Id);
-        builder.Property(x => x.ReadingStatus).HasConversion<int>();
+        builder.Property(x => x.ReadingStatus).HasConversion<EnumNameConverter<ReadingStatus>>().IsRequired();
 
         builder.HasOne(x => x.Book)
             .WithMany(x => x.UserBooks)

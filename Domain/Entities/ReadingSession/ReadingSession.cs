@@ -1,8 +1,7 @@
 namespace Domain.Entities;
 
-public sealed class ReadingSession : IEntity
+public sealed class ReadingSession : Entity
 {
-    public Guid Id { get; set; }
     public Guid UserBookId { get; set; }
     public DateTime StartedAt { get; set; }
     public DateTime? FinishedAt { get; set; }

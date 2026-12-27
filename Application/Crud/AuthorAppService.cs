@@ -15,7 +15,7 @@ public sealed record AuthorDto(
     Guid Id,
     string Name,
     string? Biography,
-    DateOnly CreatedAt,
+    DateTime CreatedAt,
     string? SourceId,
     SourceEnum Source);
 

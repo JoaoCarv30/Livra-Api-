@@ -5,13 +5,14 @@ using Domain.Entities;
 using Domain.Enums;
 using Domain.Validators;
 using Infra.Data;
+using Integration.BookExtractor.Options;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Tests;
 
-public sealed class CrudTests : IDisposable
+public sealed partial class CrudTests : IDisposable
 {
     private readonly LibraryHandler library = new();
     private readonly TestHost host;
@@ -20,13 +21,29 @@ public sealed class CrudTests : IDisposable
 
     private sealed class LibraryHandler : HttpMessageHandler
     {
-        public int Calls { get; private set; }
+        public List<string> Providers { get; } = [];
+        public int Calls => Providers.Count;
+        public bool EmptyGoogleResults { get; set; }
+        public bool EmptyBrasilApiResults { get; set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            Calls++;
+            Providers.Add(request.RequestUri!.Host);
+            if (EmptyBrasilApiResults && request.RequestUri.Host == "brasilapi.com.br")
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            }
             var json = request.RequestUri!.AbsolutePath switch
             {
+                "/books/v1/volumes" when EmptyGoogleResults => """{"totalItems":0}""",
+                "/books/v1/volumes" => """
+                    {"items":[{"id":"google-volume","volumeInfo":{"title":"Akira","publisher":"Google Publisher",
+                    "authors":["Katsuhiro Otomo"],"industryIdentifiers":[{"type":"ISBN_13","identifier":"9788545702870"}]}}]}
+                    """,
+                "/api/isbn/v1/9788545702870" => """
+                    {"isbn":"9788545702870","title":"Akira","authors":["Katsuhiro Otomo"],"publisher":"Japorama",
+                     "synopsis":"Descrição da BrasilAPI","page_count":364,"year":2017}
+                    """,
                 "/search.json" => """
                     {"docs":[{"key":"/works/OL1W","title":"Dom Casmurro",
                     "author_name":["Machado de Assis"],"author_key":["OL2A"]}]}
@@ -177,13 +194,68 @@ public sealed class CrudTests : IDisposable
         Assert.Equal(2, library.Calls);
     }
 
+    [Theory]
+    [InlineData(true, SourceEnum.GoogleBooks, "google-volume")]
+    [InlineData(false, SourceEnum.BrasilApi, "9788545702870")]
+    public async Task GetByNameUsesNextAvailableProvider(bool allowGoogle, SourceEnum expectedSource, string expectedId)
+    {
+        using var providerHost = new TestHost(openLibrary: library, configureServices: services =>
+        {
+            services.Configure<BookExtractorOptions>(options => options.AllowGoogleBooksPersistence = allowGoogle);
+        });
+        using var client = await Login(testHost: providerHost);
+        var response = await client.GetAsync("books/GetByName?name=Akira");
+        response.EnsureSuccessStatusCode();
+        using var scope = providerHost.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<BaseContext>();
+        var book = Assert.Single(database.Books);
+        Assert.Equal(expectedSource, book.Source);
+        Assert.Equal(expectedId, book.SourceId);
+        Assert.Equal(expectedSource, Assert.Single(database.Authors).Source);
+        Assert.Equal(expectedSource, Assert.Single(database.Publishers).Source);
+        Assert.Equal("openlibrary.org", library.Providers[0]);
+        Assert.Equal("www.googleapis.com", library.Providers[1]);
+        if (allowGoogle)
+        {
+            Assert.Equal(2, library.Calls);
+        }
+        else
+        {
+            Assert.Equal("brasilapi.com.br", library.Providers[2]);
+            Assert.Equal(364, book.PageCount);
+            Assert.Null(book.PublishedDate);
+            Assert.Equal("Descrição da BrasilAPI", book.Description);
+        }
+    }
+
+    [Fact]
+    public async Task GetByNameUsesProvidedIsbnWhenBothSearchesMiss()
+    {
+        library.EmptyGoogleResults = true;
+        using var client = await Login();
+        var response = await client.GetAsync("books/GetByName?name=Akira&isbn=978-85-457-0287-0");
+        response.EnsureSuccessStatusCode();
+        Assert.Equal("brasilapi.com.br", library.Providers.Last());
+    }
+
+    [Fact]
+    public async Task GetByNameDoesNotPersistRestrictedGoogleResult()
+    {
+        library.EmptyBrasilApiResults = true;
+        using var client = await Login();
+        var response = await client.GetAsync("books/GetByName?name=Akira");
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        using var scope = host.Services.CreateScope();
+        Assert.Empty(scope.ServiceProvider.GetRequiredService<BaseContext>().Books);
+    }
+
     [Fact]
     public async Task GetByNameRejectsBlankAndUnrelatedResults()
     {
         using var client = await Login();
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("books/GetByName?name=%20")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("books/GetByName?name=Outro")).StatusCode);
-        Assert.Equal(1, library.Calls);
+        Assert.Equal(2, library.Calls);
     }
 
     public void Dispose() => host.Dispose();
@@ -270,6 +342,184 @@ public sealed class CrudTests : IDisposable
             Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync(path)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(path)).StatusCode);
         }
+    }
+
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow()
+        {
+            return now;
+        }
+    }
+
+    [Fact]
+    public async Task ReadingGoalCountsOnlyDistinctMinutesFromFinishedSessionsToday()
+    {
+        var midnight = new DateTime(2026, 12, 25, 3, 0, 0, DateTimeKind.Utc);
+        using var goalHost = new TestHost(configureServices: services =>
+        {
+            services.AddSingleton<TimeProvider>(new FixedClock(midnight.AddHours(10)));
+        });
+        using var reader = await Login(testHost: goalHost);
+        using var scope = goalHost.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<BaseContext>();
+        var userId = database.Users.Single().Id;
+        var goalId = await Create(reader, "userReadingGoal", new { });
+        var route = $"userReadingGoal/GetByUserId?userId={userId}";
+        var userBook = new UserBook { UserId = userId, BookId = Guid.NewGuid() };
+        database.ReadingSessions.AddRange(
+            new ReadingSession { UserBook = userBook, StartedAt = midnight.AddMinutes(-5), FinishedAt = midnight.AddMinutes(10) },
+            new ReadingSession { UserBook = userBook, StartedAt = midnight.AddMinutes(8), FinishedAt = midnight.AddMinutes(18) },
+            new ReadingSession { UserBook = userBook, StartedAt = midnight.AddMinutes(20) },
+            new ReadingSession { UserBook = new UserBook { UserId = Guid.NewGuid(), BookId = Guid.NewGuid() },
+                StartedAt = midnight.AddHours(1), FinishedAt = midnight.AddHours(2) });
+        await database.SaveChangesAsync();
+
+        var progress = await reader.GetFromJsonAsync<JsonElement>(route);
+        Assert.Equal(30, progress.GetProperty("dailyReadingMinutes").GetInt32());
+        Assert.Equal(18, progress.GetProperty("completedMinutes").GetInt32());
+        Assert.Equal(12, progress.GetProperty("remainingMinutes").GetInt32());
+        Assert.Equal(60, progress.GetProperty("progressPercentage").GetInt32());
+        Assert.False(progress.GetProperty("completed").GetBoolean());
+
+        var utcProgress = await reader.GetFromJsonAsync<JsonElement>(route + "&timeZoneId=UTC");
+        Assert.Equal(23, utcProgress.GetProperty("completedMinutes").GetInt32());
+        var response = await reader.PutAsJsonAsync($"userReadingGoal/{goalId}", new { dailyReadingMinutes = 15 });
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var completed = await reader.GetFromJsonAsync<JsonElement>(route);
+        Assert.Equal(18, completed.GetProperty("completedMinutes").GetInt32());
+        Assert.Equal(0, completed.GetProperty("remainingMinutes").GetInt32());
+        Assert.Equal(100, completed.GetProperty("progressPercentage").GetInt32());
+        Assert.True(completed.GetProperty("completed").GetBoolean());
+    }
+
+    [Fact]
+    public async Task ReadingGoalIsPrivateUniqueAndLimitedToOneDay()
+    {
+        using var reader = await Login();
+        using var scope = host.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<BaseContext>();
+        var userId = database.Users.Single().Id;
+        var route = $"userReadingGoal/GetByUserId?userId={userId}";
+        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync(route)).StatusCode);
+        foreach (var minutes in new[] { 0, -1, 1441 })
+        {
+            var response = await reader.PostAsJsonAsync("userReadingGoal", new { dailyReadingMinutes = minutes });
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+
+        var input = new { dailyReadingMinutes = 45 };
+        var goalId = await Create(reader, "userReadingGoal", input);
+        var path = $"userReadingGoal/{goalId}";
+        Assert.Equal(HttpStatusCode.Conflict, (await reader.PostAsJsonAsync("userReadingGoal", input)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await reader.GetAsync(route + "&timeZoneId=invalid")).StatusCode);
+        using var otherReader = await Login();
+        Assert.Equal(HttpStatusCode.NotFound, (await otherReader.GetAsync(route)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await otherReader.PutAsJsonAsync(path, input)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await otherReader.DeleteAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await reader.DeleteAsync(path)).StatusCode);
+    }
+
+    [Fact]
+    public async Task UserStreakReturnsOnlyTheOwnersStreakAndValidatesAdministrativeChanges()
+    {
+        using var reader = await Login();
+        using var scope = host.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<BaseContext>();
+        var userId = database.Users.Single().Id;
+        using var administrator = await Login(true);
+        var route = $"userStreak/GetByUserId?userId={userId}";
+        Assert.Equal(HttpStatusCode.BadRequest, (await reader.GetAsync("userStreak/GetByUserId")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync(route)).StatusCode);
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var input = new { userId, currentStreak = 5, longestStreak = 5, lastReadingDate = today,
+            streakStartedAt = today.AddDays(-4), availableFreezes = 0 };
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsJsonAsync("userStreak", input)).StatusCode);
+        var streakId = await Create(administrator, "userStreak", input);
+        var streak = await reader.GetFromJsonAsync<JsonElement>(route);
+        Assert.Equal(streakId, streak.GetProperty("id").GetGuid());
+        Assert.Equal(userId, streak.GetProperty("userId").GetGuid());
+        Assert.Equal(5, streak.GetProperty("currentStreak").GetInt32());
+        Assert.Equal(HttpStatusCode.NotFound, (await administrator.GetAsync(route)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await administrator.PostAsJsonAsync("userStreak", input)).StatusCode);
+
+        var path = $"userStreak/{streakId}";
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PutAsJsonAsync(path, input)).StatusCode);
+        var invalid = input with { longestStreak = 4 };
+        Assert.Equal(HttpStatusCode.BadRequest, (await administrator.PutAsJsonAsync(path, invalid)).StatusCode);
+        var update = input with { availableFreezes = 1 };
+        Assert.Equal(HttpStatusCode.NoContent, (await administrator.PutAsJsonAsync(path, update)).StatusCode);
+        var updated = await reader.GetFromJsonAsync<JsonElement>(path);
+        Assert.Equal(1, updated.GetProperty("availableFreezes").GetInt32());
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.DeleteAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await administrator.DeleteAsync(path)).StatusCode);
+    }
+
+    [Fact]
+    public async Task AchievementCatalogAndUserAchievementsEnforceOwnershipAndUniqueness()
+    {
+        using var reader = await Login();
+        using var scope = host.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<BaseContext>();
+        var userId = database.Users.Single().Id;
+        using var administrator = await Login(true);
+        var route = $"userAchievements/GetByUserId?userId={userId}";
+        Assert.Empty((await reader.GetFromJsonAsync<JsonElement[]>(route))!);
+
+        var input = new { name = "Primeira leitura", skillLevel = 1 };
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsJsonAsync("achievements", input)).StatusCode);
+        var invalid = input with { skillLevel = 999 };
+        Assert.Equal(HttpStatusCode.BadRequest, (await administrator.PostAsJsonAsync("achievements", invalid)).StatusCode);
+        var achievementId = await Create(administrator, "achievements", input);
+        var catalogPath = $"achievements/{achievementId}";
+        var update = input with { name = "Primeiro capítulo" };
+        Assert.Equal(HttpStatusCode.NoContent, (await administrator.PutAsJsonAsync(catalogPath, update)).StatusCode);
+        var achievement = await reader.GetFromJsonAsync<JsonElement>(catalogPath);
+        Assert.Equal(update.name, achievement.GetProperty("name").GetString());
+
+        var link = new { userId, achievementId };
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsJsonAsync("userAchievements", link)).StatusCode);
+        var missing = link with { achievementId = Guid.NewGuid() };
+        Assert.Equal(HttpStatusCode.BadRequest, (await administrator.PostAsJsonAsync("userAchievements", missing)).StatusCode);
+        var linkId = await Create(administrator, "userAchievements", link);
+        Assert.Equal(HttpStatusCode.Conflict, (await administrator.PostAsJsonAsync("userAchievements", link)).StatusCode);
+        var unlocked = Assert.Single((await reader.GetFromJsonAsync<JsonElement[]>(route))!);
+        Assert.Equal(achievementId, unlocked.GetProperty("achievementId").GetGuid());
+        Assert.Equal(HttpStatusCode.NotFound, (await administrator.GetAsync(route)).StatusCode);
+        var linkPath = $"userAchievements/{linkId}";
+        var correction = new { userId, achievementId, unlockedAt = DateTimeOffset.UtcNow.AddDays(-1) };
+        Assert.Equal(HttpStatusCode.NoContent, (await administrator.PutAsJsonAsync(linkPath, correction)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await administrator.DeleteAsync(linkPath)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await administrator.DeleteAsync(catalogPath)).StatusCode);
+    }
+
+    [Fact]
+    public async Task GetByUserIdReturnsTheEntireLibraryOnlyToItsOwner()
+    {
+        using var reader = await Login();
+        using var scope = host.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<BaseContext>();
+        var userId = database.Users.Single().Id;
+        var route = $"userBooks/GetByUserId?userId={userId}";
+
+        Assert.Empty((await reader.GetFromJsonAsync<JsonElement[]>(route))!);
+        Assert.Equal(HttpStatusCode.BadRequest, (await reader.GetAsync("userBooks/GetByUserId")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await reader.GetAsync("userBooks/GetByUserId?userId=invalid")).StatusCode);
+
+        using var administrator = await Login(true);
+        var otherUserId = database.Users.Single(user => user.Id != userId).Id;
+        for (var index = 0; index < 30; index++)
+        {
+            database.UserBooks.Add(new UserBook { UserId = userId, BookId = Guid.NewGuid() });
+        }
+        database.UserBooks.Add(new UserBook { UserId = otherUserId, BookId = Guid.NewGuid() });
+        await database.SaveChangesAsync();
+
+        var userBooks = await reader.GetFromJsonAsync<JsonElement[]>(route);
+        Assert.Equal(30, userBooks!.Length);
+        Assert.All(userBooks, item => Assert.Equal(userId, item.GetProperty("userId").GetGuid()));
+        Assert.Equal(HttpStatusCode.NotFound, (await administrator.GetAsync(route)).StatusCode);
     }
 
     [Fact]

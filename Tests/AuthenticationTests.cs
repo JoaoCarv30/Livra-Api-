@@ -27,7 +27,12 @@ public sealed class TestHost(string environment = "Testing", HttpMessageHandler?
         builder.ConfigureServices(services =>
         {
             if (openLibrary != null)
-                services.AddHttpClient("OpenLibrary").ConfigurePrimaryHttpMessageHandler(() => openLibrary);
+            {
+                foreach (var provider in new[] { "OpenLibrary", "GoogleBooks", "BrasilApi" })
+                {
+                    services.AddHttpClient(provider).ConfigurePrimaryHttpMessageHandler(() => openLibrary);
+                }
+            }
             services.RemoveAll<IDbContextOptionsConfiguration<BaseContext>>();
             services.AddDbContext<BaseContext>(o => o.UseInMemoryDatabase(database));
             services.AddSingleton<IEmailSender>(this);

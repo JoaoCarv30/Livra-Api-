@@ -18,7 +18,7 @@ public sealed record UserDto(Guid Id, string? Email, string? Name, string? LastN
 public sealed class UserAppService(UserService service, AuthenticationAppService auth)
 {
     private static UserDto ToDto(User user) =>
-        new(user.Id, user.Email, user.Name, user.LastName, user.AccountTypeId, user.DateRegister);
+        new(user.Id, user.Email, user.Name, user.LastName, user.AccountTypeId, user.CreatedAt);
 
     public async Task<IEnumerable<UserDto>> List(int offset, int limit, CancellationToken ct) =>
         (await service.List(offset, limit, ct)).Select(ToDto);

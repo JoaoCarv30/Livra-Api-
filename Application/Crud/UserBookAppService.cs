@@ -23,9 +23,21 @@ public sealed record UserBookDto(
     DateTime CreatedAt,
     DateTime UpdatedAt);
 
-public sealed class UserBookAppService(UserBookService service)
-    : CrudAppService<UserBook, UserBookInput, UserBookDto>(service)
+public sealed class UserBookAppService : CrudAppService<UserBook, UserBookInput, UserBookDto>
 {
+    private readonly UserBookService userBookService;
+
+    public UserBookAppService(UserBookService userBookService) : base(userBookService)
+    {
+        this.userBookService = userBookService;
+    }
+
+    public async Task<IReadOnlyList<UserBookDto>> GetByUserId(Guid actor, Guid userId, CancellationToken cancellationToken)
+    {
+        var userBooks = await userBookService.GetByUserId(actor, userId, cancellationToken);
+        return userBooks.Select(ToDto).ToList();
+    }
+
     protected override UserBookDto ToDto(UserBook item) => new(
         item.Id, item.BookId, item.ReadingStatus, item.CurrentPage, item.StartedAt,
         item.FinishedAt, item.UserId, item.CreatedAt, item.UpdatedAt);

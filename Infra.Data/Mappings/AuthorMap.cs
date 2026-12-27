@@ -1,4 +1,5 @@
 using Domain.Entities;
+using Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -13,7 +14,6 @@ public sealed class AuthorMap : IEntityTypeConfiguration<Author>
         builder.Property(x => x.Name).IsRequired();
         builder.Property(x => x.Biography).IsRequired(false);
         builder.Property(x => x.SourceId).IsRequired(false);
-        builder.Property(x => x.Source).HasConversion<SourceEnumConverter>().IsRequired();
-        builder.Property(x => x.CreatedAt).HasColumnType("date");
+        builder.Property(x => x.Source).HasConversion<EnumNameConverter<SourceEnum>>().IsRequired();
     }
 }

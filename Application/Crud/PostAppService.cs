@@ -21,7 +21,7 @@ public sealed record PostDto(
     bool HasSpoiler,
     Guid UserId,
     DateTime CreatedAt,
-    DateTime? UpdatedAt);
+    DateTime UpdatedAt);
 
 public sealed class PostAppService(PostService service)
     : CrudAppService<Post, PostInput, PostDto>(service)

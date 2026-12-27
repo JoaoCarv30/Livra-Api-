@@ -2,10 +2,8 @@ using Domain.Enums;
 
 namespace Domain.Entities;
 
-public sealed class Publisher : IEntity
+public sealed class Publisher : Entity
 {
-    public Guid Id { get; set; }
-
     public string Name { get; set; } = null!;
     public string? Cnpj { get; set; }
 

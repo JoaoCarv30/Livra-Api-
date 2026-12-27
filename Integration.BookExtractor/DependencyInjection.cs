@@ -34,6 +34,14 @@ public static class DependencyInjection
                 client.DefaultRequestHeaders.Add("X-Goog-Api-Key", options.GoogleBooksApiKey);
         });
 
+        services.AddHttpClient(nameof(SourceEnum.BrasilApi), (serviceProvider, client) =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<BookExtractorOptions>>().Value;
+            client.BaseAddress = new Uri("https://brasilapi.com.br/api/");
+            client.Timeout = options.Timeout;
+        });
+
+        services.AddScoped<IBrasilApiService, BrasilApiService>();
         services.AddSingleton<IHttpService, HttpService>();
         services.AddScoped<IOpenLibraryService, OpenLibraryService>();
         services.AddScoped<IGoogleBooksService, GoogleBooksService>();

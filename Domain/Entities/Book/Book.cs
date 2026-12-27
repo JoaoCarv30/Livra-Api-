@@ -2,9 +2,8 @@ using Domain.Enums;
 
 namespace Domain.Entities;
 
-public sealed class Book : IEntity
+public sealed class Book : Entity
 {
-    public Guid Id { get; set; }
     public Guid AuthorId { get; set; }
     public Guid PublisherId { get; set; }
 
@@ -24,8 +23,6 @@ public sealed class Book : IEntity
 
     public string? SourceId { get; set; }
     public SourceEnum Source { get; set; } = SourceEnum.Manual;
-
-    public DateOnly CreatedAt { get; set; }
 
     public Author Author { get; set; } = null!;
     public Publisher Publisher { get; set; } = null!;

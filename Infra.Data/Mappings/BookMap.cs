@@ -1,4 +1,5 @@
 using Domain.Entities;
+using Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -20,8 +21,7 @@ public sealed class BookMap : IEntityTypeConfiguration<Book>
         builder.Property(x => x.PublishedDate).HasColumnType("date");
         builder.Property(x => x.Language).IsRequired(false);
         builder.Property(x => x.SourceId).IsRequired(false);
-        builder.Property(x => x.Source).HasConversion<SourceEnumConverter>().IsRequired();
-        builder.Property(x => x.CreatedAt).HasColumnType("date");
+        builder.Property(x => x.Source).HasConversion<EnumNameConverter<SourceEnum>>().IsRequired();
 
         builder.HasOne(x => x.Author)
             .WithMany(x => x.Books)

@@ -1,4 +1,5 @@
 using Domain.Entities;
+using Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -11,7 +12,7 @@ public sealed class PostMap : IEntityTypeConfiguration<Post>
         builder.ToTable(nameof(Post));
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Content).IsRequired();
-        builder.Property(x => x.Type).HasConversion<int>();
+        builder.Property(x => x.Type).HasConversion<EnumNameConverter<PostType>>().IsRequired();
 
         builder.HasOne(x => x.User)
             .WithMany(x => x.Posts)

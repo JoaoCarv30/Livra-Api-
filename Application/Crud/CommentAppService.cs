@@ -16,7 +16,7 @@ public sealed record CommentDto(
     string Content,
     Guid UserId,
     DateTime CreatedAt,
-    DateTime? UpdatedAt);
+    DateTime UpdatedAt);
 
 public sealed class CommentAppService(CommentService service)
     : CrudAppService<Comment, CommentInput, CommentDto>(service)

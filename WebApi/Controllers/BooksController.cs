@@ -19,12 +19,17 @@ public sealed class BooksController
 
     [HttpGet("GetByName")]
     [ResponseCache(NoStore = true)]
-    public async Task<ActionResult<BookDto>> GetByName([FromQuery, Required] string name, CancellationToken cancellationToken)
+    public async Task<ActionResult<BookDto>> GetByName([FromQuery, Required] string name,
+        CancellationToken cancellationToken, [FromQuery] string? isbn = null)
     {
         try
         {
-            var book = await bookAppService.GetByName(Actor, name, cancellationToken);
+            var book = await bookAppService.GetByName(Actor, name, cancellationToken, isbn);
             return Ok(book);
+        }
+        catch (GoogleBooksPersistenceDisabledException)
+        {
+            return Problem(statusCode: 422, title: "Livro encontrado apenas no Google Books. A gravação dessa fonte está desativada.");
         }
         catch (RateLimitException exception)
         {
@@ -32,15 +37,15 @@ public sealed class BooksController
             {
                 Response.Headers.RetryAfter = exception.RetryAfter.ToString();
             }
-            return Problem(statusCode: 429, title: "Limite de consultas da Open Library atingido.");
+            return Problem(statusCode: 429, title: "Limite de consultas do provedor de livros atingido.");
         }
         catch (TimeoutException)
         {
-            return Problem(statusCode: 504, title: "Tempo de resposta da Open Library excedido.");
+            return Problem(statusCode: 504, title: "Tempo de resposta do provedor de livros excedido.");
         }
         catch (Exception exception) when (exception is HttpRequestException or InvalidDataException)
         {
-            return Problem(statusCode: 502, title: "Falha ao consultar a Open Library.");
+            return Problem(statusCode: 502, title: "Falha ao consultar o provedor de livros.");
         }
     }
 }

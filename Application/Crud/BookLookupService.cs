@@ -1,6 +1,5 @@
 using Domain.Entities;
 using Domain.Enums;
-using Domain.Repositories;
 using Domain.Services;
 using Integration.BookExtractor.Interfaces;
 using Integration.BookExtractor.Models.Common;
@@ -14,13 +13,13 @@ public sealed class BookLookupService(
     AuthorService authorService,
     PublisherService publisherService,
     IOpenLibraryService openLibraryService,
+    BookProviderSearchService providerSearchService,
     IMemoryCache cache,
     ILogger<BookLookupService> logger)
 {
-    private const SourceEnum Source = SourceEnum.OpenLibrary;
     private static readonly SemaphoreSlim SaveGate = new(1, 1);
 
-    public async Task<Book> GetByName(Guid actor, string name, CancellationToken cancellationToken)
+    public async Task<Book> GetByName(Guid actor, string name, CancellationToken cancellationToken, string? isbn = null)
     {
         var localBook = await bookService.FindByTitle(name, cancellationToken);
         if (localBook != null)
@@ -28,43 +27,20 @@ public sealed class BookLookupService(
             return await CompleteMissingDetails(actor, localBook, cancellationToken);
         }
 
-        var results = await openLibraryService.SearchByTitleAsync(name, cancellationToken: cancellationToken);
-        var work = results.Items.FirstOrDefault(candidateWork => string.Equals(candidateWork.Title?.Trim(), name, StringComparison.OrdinalIgnoreCase))
-            ?? throw new ResourceNotFoundException();
-
-        var details = await openLibraryService.GetWorkAsync(work.SourceId, cancellationToken);
-        if (details != null)
-        {
-            work = details with { Authors = work.Authors.Count > 0 ? work.Authors : details.Authors };
-        }
-
-        var editions = await openLibraryService.GetEditionsAsync(work.SourceId, limit: 100, cancellationToken: cancellationToken);
-        var edition = editions.Items.Where(candidateEdition =>
-            (string.IsNullOrWhiteSpace(candidateEdition.Title) || string.Equals(candidateEdition.Title.Trim(), name, StringComparison.OrdinalIgnoreCase)) &&
-            candidateEdition.Publishers.Count > 0 && (candidateEdition.Authors.Count > 0 || work.Authors.Count > 0))
-            .OrderByDescending(candidateEdition => candidateEdition.Language is "por" or "pt" or "pt-BR")
-            .ThenByDescending(CountAvailableFields)
-            .FirstOrDefault()
-            ?? throw new ResourceNotFoundException();
-
-        var author = await ResolveEditionAuthor(edition, work, cancellationToken);
-        if (string.IsNullOrWhiteSpace(author?.Name))
-        {
-            throw new ResourceNotFoundException();
-        }
+        var edition = await providerSearchService.FindEdition(name, isbn, cancellationToken);
 
         // As consultas externas ficam fora da seção crítica.
         await SaveGate.WaitAsync(cancellationToken);
         try
         {
             var existingBook = await bookService.FindByTitle(name, cancellationToken)
-                ?? await bookService.FindBySource(Source, edition.SourceId, cancellationToken);
+                ?? await bookService.FindBySource(edition.Source, edition.SourceId, cancellationToken);
             if (existingBook != null)
             {
                 return existingBook;
             }
 
-            var book = await CreateBookWithRelatedRecords(actor, work, edition, author, cancellationToken);
+            var book = await CreateBookWithRelatedRecords(actor, edition, cancellationToken);
             MarkBookAsChecked(book);
             return book;
         }
@@ -74,44 +50,27 @@ public sealed class BookLookupService(
         }
     }
 
-    private async Task<Book> CreateBookWithRelatedRecords(Guid actor, WorkExtractionDto work,
-        BookExtractionDto edition, AuthorExtractionDto author, CancellationToken cancellationToken)
+    private async Task<Book> CreateBookWithRelatedRecords(Guid actor,
+        BookExtractionDto edition, CancellationToken cancellationToken)
     {
+        var author = edition.Authors[0];
         var bookAuthor = await authorService.FindOrStageForBook(actor, author.Name!, author.Biography,
-            Source, author.SourceId, cancellationToken);
+            author.Source, author.SourceId, cancellationToken);
 
         var publisher = edition.Publishers[0];
         var bookPublisher = await publisherService.FindOrStageForBook(actor, publisher.Name,
-            Source, publisher.SourceId, cancellationToken);
+            publisher.Source, publisher.SourceId, cancellationToken);
 
         // A inclusão do livro confirma também o autor e a editora no mesmo SaveChanges.
         return await bookService.Create(actor, book =>
         {
-            book.Title = string.IsNullOrWhiteSpace(edition.Title) ? work.Title!.Trim() : edition.Title.Trim();
-            book.Source = Source;
+            book.Title = edition.Title!.Trim();
+            book.Source = edition.Source;
             book.SourceId = edition.SourceId;
             book.AuthorId = bookAuthor.Id;
             book.PublisherId = bookPublisher.Id;
-            FillMissingFields(book, edition, work);
+            FillMissingFields(book, edition, null);
         }, cancellationToken);
-    }
-
-    private static int CountAvailableFields(BookExtractionDto edition)
-    {
-        var textFields = new[]
-        {
-            edition.Isbn10, edition.Isbn13, edition.Description, edition.CoverImageSourceUrl, edition.Subtitle
-        };
-        var count = textFields.Count(value => !string.IsNullOrWhiteSpace(value));
-        if (edition.PageCount.HasValue)
-        {
-            count++;
-        }
-        if (edition.PublishedDate.HasValue)
-        {
-            count++;
-        }
-        return count;
     }
 
     private static bool NeedsDetails(Book book)
@@ -127,13 +86,13 @@ public sealed class BookLookupService(
     {
         if (NeedsDetails(book))
         {
-            cache.Set((Source, book.Id), true, TimeSpan.FromHours(6));
+            cache.Set((book.Source, book.Id), true, TimeSpan.FromHours(6));
         }
     }
 
     private async Task<Book> CompleteMissingDetails(Guid actor, Book localBook, CancellationToken cancellationToken)
     {
-        if (!NeedsDetails(localBook) || cache.TryGetValue((Source, localBook.Id), out _))
+        if (!NeedsDetails(localBook) || cache.TryGetValue((localBook.Source, localBook.Id), out _))
         {
             return localBook;
         }
@@ -142,15 +101,7 @@ public sealed class BookLookupService(
         WorkExtractionDto? work = null;
         try
         {
-            if (localBook.Source == Source && !string.IsNullOrWhiteSpace(localBook.SourceId))
-            {
-                edition = await openLibraryService.GetEditionAsync(localBook.SourceId, cancellationToken);
-            }
-            else if (!string.IsNullOrWhiteSpace(localBook.Isbn13) || !string.IsNullOrWhiteSpace(localBook.Isbn10))
-            {
-                var isbn = string.IsNullOrWhiteSpace(localBook.Isbn13) ? localBook.Isbn10! : localBook.Isbn13;
-                edition = await openLibraryService.GetByIsbnAsync(isbn, cancellationToken);
-            }
+            edition = await providerSearchService.FindSavedEdition(localBook, cancellationToken);
 
             if (string.IsNullOrWhiteSpace(localBook.Description) || string.IsNullOrWhiteSpace(localBook.CoverImageSourceUrl))
             {
@@ -209,7 +160,7 @@ public sealed class BookLookupService(
 
     private static bool MatchesAuthor(Author author, AuthorExtractionDto candidate)
     {
-        if (author.Source == Source && !string.IsNullOrWhiteSpace(author.SourceId) &&
+        if (author.Source == SourceEnum.OpenLibrary && !string.IsNullOrWhiteSpace(author.SourceId) &&
             !string.IsNullOrWhiteSpace(candidate.SourceId))
         {
             return candidate.SourceId == author.SourceId;
@@ -255,18 +206,5 @@ public sealed class BookLookupService(
             changed = true;
         }
         return changed;
-    }
-
-    private async Task<AuthorExtractionDto?> ResolveEditionAuthor(BookExtractionDto edition, WorkExtractionDto work,
-        CancellationToken cancellationToken)
-    {
-        var author = edition.Authors.FirstOrDefault() ?? work.Authors.First();
-        if (!string.IsNullOrWhiteSpace(author.Name) || author.SourceId == null)
-        {
-            return author;
-        }
-        var matchingAuthor = work.Authors.FirstOrDefault(candidate =>
-            candidate.SourceId == author.SourceId && !string.IsNullOrWhiteSpace(candidate.Name));
-        return matchingAuthor ?? await openLibraryService.GetAuthorAsync(author.SourceId, cancellationToken);
     }
 }

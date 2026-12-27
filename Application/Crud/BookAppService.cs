@@ -35,16 +35,17 @@ public sealed record BookDto(
     int? PageCount,
     DateOnly? PublishedDate,
     string? Language,
-    DateOnly CreatedAt,
+    DateTime CreatedAt,
     string? SourceId,
     SourceEnum Source);
 
 public sealed class BookAppService(BookService service, BookLookupService bookLookupService)
     : CrudAppService<Book, BookInput, BookDto>(service)
 {
-    public async Task<BookDto> GetByName(Guid actor, string name, CancellationToken cancellationToken)
+    public async Task<BookDto> GetByName(Guid actor, string name,
+        CancellationToken cancellationToken, string? isbn = null)
     {
-        var book = await bookLookupService.GetByName(actor, name.Trim(), cancellationToken);
+        var book = await bookLookupService.GetByName(actor, name.Trim(), cancellationToken, isbn);
         return ToDto(book);
     }
 
