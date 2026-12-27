@@ -37,7 +37,8 @@ public sealed record BookDto(
     string? Language,
     DateTime CreatedAt,
     string? SourceId,
-    SourceEnum Source);
+    SourceEnum Source,
+    decimal? AverageRating);
 
 public sealed class BookAppService(BookService service, BookLookupService bookLookupService)
     : CrudAppService<Book, BookInput, BookDto>(service)
@@ -55,7 +56,7 @@ public sealed class BookAppService(BookService service, BookLookupService bookLo
             item.Id, item.AuthorId, item.PublisherId, item.Title, item.Subtitle,
             item.Description, item.Isbn10, item.Isbn13, item.CoverImageObjectKey, item.CoverImageSourceUrl,
             item.PageCount, item.PublishedDate, item.Language,
-            item.CreatedAt, item.SourceId, item.Source);
+            item.CreatedAt, item.SourceId, item.Source, item.AverageRating);
     }
 
     protected override void Apply(BookInput input, Book item, bool creating)

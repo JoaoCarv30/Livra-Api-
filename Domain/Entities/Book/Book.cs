@@ -17,6 +17,7 @@ public sealed class Book : Entity
     public string? CoverImageObjectKey { get; set; }
     public string? CoverImageSourceUrl { get; set; }
 
+    public decimal? AverageRating { get; private set; }
     public int? PageCount { get; set; }
     public DateOnly? PublishedDate { get; set; }
     public string? Language { get; set; }
@@ -27,5 +28,6 @@ public sealed class Book : Entity
     public Author Author { get; set; } = null!;
     public Publisher Publisher { get; set; } = null!;
     public ICollection<UserBook> UserBooks { get; set; } = [];
+    public ICollection<BookAvaliation> Avaliations { get; set; } = [];
     public ICollection<Post> Posts { get; set; } = [];
 }

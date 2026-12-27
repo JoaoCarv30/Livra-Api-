@@ -134,6 +134,10 @@ namespace Infra.Data.Migrations
                     b.Property<Guid>("AuthorId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal?>("AverageRating")
+                        .HasPrecision(3, 2)
+                        .HasColumnType("numeric(3,2)");
+
                     b.Property<string>("CoverImageObjectKey")
                         .HasColumnType("text");
 
@@ -192,6 +196,47 @@ namespace Infra.Data.Migrations
                     b.HasIndex("PublisherId");
 
                     b.ToTable("Book", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Entities.BookAvaliation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BookId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Comment")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("BookId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("BookAvaliations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BookAvaliations_Rating", "\"Rating\" BETWEEN 0 AND 5");
+                        });
                 });
 
             modelBuilder.Entity("Domain.Entities.Comment", b =>
@@ -755,6 +800,25 @@ namespace Infra.Data.Migrations
                     b.Navigation("Publisher");
                 });
 
+            modelBuilder.Entity("Domain.Entities.BookAvaliation", b =>
+                {
+                    b.HasOne("Domain.Entities.Book", "Book")
+                        .WithMany("Avaliations")
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Book");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Domain.Entities.Comment", b =>
                 {
                     b.HasOne("Domain.Entities.Comment", "ParentComment")
@@ -950,6 +1014,8 @@ namespace Infra.Data.Migrations
 
             modelBuilder.Entity("Domain.Entities.Book", b =>
                 {
+                    b.Navigation("Avaliations");
+
                     b.Navigation("Posts");
 
                     b.Navigation("UserBooks");

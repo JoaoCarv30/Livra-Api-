@@ -11,6 +11,7 @@ public sealed class BookMap : IEntityTypeConfiguration<Book>
     {
         builder.ToTable(nameof(Book));
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.AverageRating).HasPrecision(3, 2);
         builder.Property(x => x.Title).IsRequired();
         builder.Property(x => x.Subtitle).IsRequired(false);
         builder.Property(x => x.Description).IsRequired(false);
