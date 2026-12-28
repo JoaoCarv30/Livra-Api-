@@ -41,7 +41,8 @@ public sealed record BookDto(
     SourceEnum Source,
     decimal? AverageRating);
 
-public sealed record BookReviewDto(Guid Id, string ReviewerName, int Rating, string? Comment, DateTime CreatedAt);
+public sealed record BookReviewDto(Guid Id, string ReviewerName, int Rating, string? Comment, DateTime CreatedAt,
+    bool HasSpoiler, BookAvaliationAudience Audience);
 
 public sealed record BookDetailsDto(Guid Id, string Title, string Author, string? Description,
     string? CoverImageSourceUrl, string? CoverImageObjectKey, int? TotalPages, decimal? AverageRating,
@@ -63,7 +64,7 @@ public sealed class BookAppService(BookService service, BookLookupService bookLo
             var name = string.Join(" ", new[] { review.ReviewerName?.Trim(), review.ReviewerLastName?.Trim() }
                 .Where(part => !string.IsNullOrEmpty(part)));
             return new BookReviewDto(review.Id, name.Length == 0 ? "Leitor" : name,
-                review.Rating, review.Comment, review.CreatedAt);
+                review.Rating, review.Comment, review.CreatedAt, review.HasSpoiler, review.Audience);
         }).ToList();
 
         return new BookDetailsDto(book.Id, book.Title, book.Author, book.Description, book.CoverImageSourceUrl,

@@ -204,6 +204,12 @@ namespace Infra.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Audience")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("Public");
+
                     b.Property<Guid>("BookId")
                         .HasColumnType("uuid");
 
@@ -214,6 +220,11 @@ namespace Infra.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
                         .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<bool>("HasSpoiler")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<int>("Rating")
                         .HasColumnType("integer");
@@ -235,6 +246,8 @@ namespace Infra.Data.Migrations
 
                     b.ToTable("BookAvaliations", null, t =>
                         {
+                            t.HasCheckConstraint("CK_BookAvaliations_Audience", "\"Audience\" IN ('Public', 'FriendsOnly', 'Private')");
+
                             t.HasCheckConstraint("CK_BookAvaliations_Rating", "\"Rating\" BETWEEN 0 AND 5");
                         });
                 });
