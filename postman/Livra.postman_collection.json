@@ -1857,6 +1857,51 @@
       "description": "Use as ações individualmente após o login. Os IDs iniciais correspondem ao Leitor local. Cancele o pedido enviado a Beatriz antes de reenviar ou escolha outro receiverId na pesquisa. Para aceitar ou recusar, use o id da solicitação recebida. Para desfazer amizade, use user.id da lista de amigos.",
       "item": [
         {
+          "name": "Descobrir leitores",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/friendships/discover?offset={{offset}}&limit={{limit}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "friendships",
+                "discover"
+              ],
+              "query": [
+                {
+                  "key": "term",
+                  "value": "{{readerSearch}}",
+                  "disabled": true
+                },
+                {
+                  "key": "offset",
+                  "value": "{{offset}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "{{limit}}"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Ative term para filtrar por nome ou @. Use items[].id em receiverId para enviar uma solicitação quando canSend for true."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Página de leitores', () => pm.expect(pm.response.json().items).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Pesquisar leitores",
           "request": {
             "method": "GET",

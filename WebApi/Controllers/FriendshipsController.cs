@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Application.Services;
 using Domain.Repositories;
+using Domain.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -67,4 +68,9 @@ public sealed class FriendshipsController(FriendshipAppService app) : Controller
         await app.Remove(Actor, userId, ct);
         return NoContent();
     }
+
+    [HttpGet("discover")]
+    public Task<ReaderPage> Discover(CancellationToken ct, [FromQuery, MaxLength(100)] string? term = null,
+        [Range(0, int.MaxValue)] int offset = 0, [Range(1, 100)] int limit = 20)
+        => app.Discover(Actor, term, offset, limit, ct);
 }

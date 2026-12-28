@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<UserStreakAppService>();
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<IFriendshipRepository, FriendshipRepository>();
+        services.AddScoped<FriendshipService>();
         services.AddScoped<FriendshipAppService>();
         services.AddScoped<IPostLikeRepository, PostLikeRepository>();
         services.AddScoped<ICommunityRepository, CommunityRepository>();
