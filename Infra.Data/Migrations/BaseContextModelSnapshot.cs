@@ -292,6 +292,51 @@ namespace Infra.Data.Migrations
                     b.ToTable("Comment", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Entities.Friendship", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid>("ReceiverId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RequesterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReceiverId", "Status");
+
+                    b.HasIndex("RequesterId", "Status");
+
+                    b.ToTable("Friendships", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Friendships_DistinctUsers", "\"RequesterId\" <> \"ReceiverId\"");
+
+                            t.HasCheckConstraint("CK_Friendships_Status", "(\"Status\" = 'Accepted' AND \"AcceptedAt\" IS NOT NULL) OR\n(\"Status\" IN ('Pending', 'Declined') AND \"AcceptedAt\" IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Domain.Entities.Post", b =>
                 {
                     b.Property<Guid>("Id")
@@ -313,8 +358,9 @@ namespace Infra.Data.Migrations
                     b.Property<bool>("HasSpoiler")
                         .HasColumnType("boolean");
 
-                    b.Property<int?>("Rating")
-                        .HasColumnType("integer");
+                    b.Property<decimal?>("Rating")
+                        .HasPrecision(2, 1)
+                        .HasColumnType("numeric(2,1)");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -333,6 +379,8 @@ namespace Infra.Data.Migrations
                     b.HasIndex("BookId");
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex("CreatedAt", "Id");
 
                     b.ToTable("Post", (string)null);
                 });
@@ -794,6 +842,21 @@ namespace Infra.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("PostLikes", b =>
+                {
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("PostId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("PostLikes");
+                });
+
             modelBuilder.Entity("Domain.Entities.Book", b =>
                 {
                     b.HasOne("Domain.Entities.Author", "Author")
@@ -856,6 +919,25 @@ namespace Infra.Data.Migrations
                     b.Navigation("Post");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Domain.Entities.Friendship", b =>
+                {
+                    b.HasOne("Domain.Entities.User", "Receiver")
+                        .WithMany("ReceivedFriendships")
+                        .HasForeignKey("ReceiverId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.User", "Requester")
+                        .WithMany("SentFriendships")
+                        .HasForeignKey("RequesterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Receiver");
+
+                    b.Navigation("Requester");
                 });
 
             modelBuilder.Entity("Domain.Entities.Post", b =>
@@ -1010,6 +1092,21 @@ namespace Infra.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PostLikes", b =>
+                {
+                    b.HasOne("Domain.Entities.Post", null)
+                        .WithMany()
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Domain.Entities.AccountType", b =>
                 {
                     b.Navigation("Users");
@@ -1054,6 +1151,10 @@ namespace Infra.Data.Migrations
                     b.Navigation("Comments");
 
                     b.Navigation("Posts");
+
+                    b.Navigation("ReceivedFriendships");
+
+                    b.Navigation("SentFriendships");
 
                     b.Navigation("UserAchievements");
 

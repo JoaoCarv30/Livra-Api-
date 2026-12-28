@@ -15,6 +15,8 @@ public sealed class User : IdentityUser<Guid>, IEntity
     public UserReadingGoal? UserReadingGoal { get; set; }
     public ICollection<UserBook> UserBooks { get; set; } = [];
     public ICollection<UserAchievement> UserAchievements { get; set; } = [];
+    public ICollection<Friendship> SentFriendships { get; set; } = [];
+    public ICollection<Friendship> ReceivedFriendships { get; set; } = [];
     public ICollection<Post> Posts { get; set; } = [];
     public ICollection<Comment> Comments { get; set; } = [];
 }

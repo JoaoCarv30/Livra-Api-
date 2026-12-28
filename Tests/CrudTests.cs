@@ -260,7 +260,7 @@ public sealed partial class CrudTests : IDisposable
 
     public void Dispose() => host.Dispose();
 
-    private async Task<HttpClient> Login(bool admin = false, TestHost? testHost = null)
+    private async Task<HttpClient> Login(bool admin = false, TestHost? testHost = null, string? name = null)
     {
         testHost ??= host;
         using var scope = testHost.Services.CreateScope();
@@ -269,7 +269,7 @@ public sealed partial class CrudTests : IDisposable
         var users = services.GetRequiredService<UserManager<User>>();
         var email = $"{Guid.NewGuid()}@example.invalid";
         var password = Guid.NewGuid() + "!Aa1";
-        var user = new User { Id = Guid.NewGuid(), Email = email, UserName = email, EmailConfirmed = true };
+        var user = new User { Id = Guid.NewGuid(), Email = email, UserName = email, Name = name, EmailConfirmed = true };
         Assert.True((await users.CreateAsync(user, password)).Succeeded);
         if (admin)
         {

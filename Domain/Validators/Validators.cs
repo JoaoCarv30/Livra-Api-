@@ -78,7 +78,8 @@ public sealed class PostValidator(IRepository<Book> books) : IValidator<Post>
 {
     public async Task Validate(Post item, Guid actor, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(item.Content) || !Enum.IsDefined(item.Type) || item.Rating is < 1 or > 5)
+        if (string.IsNullOrWhiteSpace(item.Content) || !Enum.IsDefined(item.Type) || item.Rating is < 1 or > 5 ||
+            item.Rating % 0.5m > 0)
             throw new ValidationException("Verifique o conteúdo, o tipo e a nota de 1 a 5.");
         if (!await books.Exists(x => x.Id == item.BookId, ct))
             throw new ValidationException("Livro inexistente.");

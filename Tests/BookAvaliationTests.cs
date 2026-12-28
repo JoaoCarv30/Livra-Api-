@@ -38,6 +38,28 @@ public sealed partial class CrudTests
         var details = await otherReader.GetFromJsonAsync<JsonElement>($"books/{bookId}/details");
         Assert.Equal(visible ? 1 : 0, details.GetProperty("reviews").GetArrayLength());
 
+        var author = created.GetProperty("userId").GetGuid();
+        var request = await otherReader.PostAsync($"friendships/requests/{author}", null);
+        Assert.Equal(HttpStatusCode.Created, request.StatusCode);
+        var id = (await request.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var path = $"friendships/requests/{id}";
+        Assert.Equal(HttpStatusCode.NotFound, (await otherReader.PatchAsync($"{path}/accept", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await owner.DeleteAsync(path)).StatusCode);
+        Assert.Equal(visible ? HttpStatusCode.OK : HttpStatusCode.NotFound,
+            (await otherReader.GetAsync(route)).StatusCode);
+
+        (await owner.PatchAsync($"{path}/accept", null)).EnsureSuccessStatusCode();
+        var friends = await otherReader.GetFromJsonAsync<JsonElement[]>("friendships");
+        Assert.Equal(author, Assert.Single(friends!).GetProperty("user").GetProperty("id").GetGuid());
+        Assert.Single((await owner.GetFromJsonAsync<JsonElement[]>("friendships"))!);
+        Assert.Equal(audience == "Private" ? HttpStatusCode.NotFound : HttpStatusCode.OK,
+            (await otherReader.GetAsync(route)).StatusCode);
+        details = await otherReader.GetFromJsonAsync<JsonElement>($"books/{bookId}/details");
+        Assert.Equal(audience == "Private" ? 0 : 1, details.GetProperty("reviews").GetArrayLength());
+        (await otherReader.DeleteAsync($"friendships/{author}")).EnsureSuccessStatusCode();
+        Assert.Equal(visible ? HttpStatusCode.OK : HttpStatusCode.NotFound,
+            (await otherReader.GetAsync(route)).StatusCode);
+
         var ownerDetails = await owner.GetFromJsonAsync<JsonElement>($"books/{bookId}/details");
         var review = Assert.Single(ownerDetails.GetProperty("reviews").EnumerateArray());
         Assert.Equal("Final do livro", review.GetProperty("comment").GetString());

@@ -19,6 +19,7 @@ public sealed class BaseContext(DbContextOptions<BaseContext> options)
     public DbSet<BookAvaliation> BookAvaliations => Set<BookAvaliation>();
     public DbSet<UserBook> UserBooks => Set<UserBook>();
     public DbSet<ReadingSession> ReadingSessions => Set<ReadingSession>();
+    public DbSet<Friendship> Friendships => Set<Friendship>();
     public DbSet<Post> Posts => Set<Post>();
     public DbSet<Comment> Comments => Set<Comment>();
 

@@ -11,6 +11,11 @@ public sealed class PostMap : IEntityTypeConfiguration<Post>
     {
         builder.ToTable(nameof(Post));
         builder.HasKey(x => x.Id);
+        builder.HasIndex(x => new { x.CreatedAt, x.Id });
+        builder.Property(x => x.Rating).HasPrecision(2, 1);
+        builder.HasMany(x => x.LikedBy).WithMany().UsingEntity("PostLikes",
+            right => right.HasOne(typeof(User)).WithMany().HasForeignKey("UserId"),
+            left => left.HasOne(typeof(Post)).WithMany().HasForeignKey("PostId"));
         builder.Property(x => x.Content).IsRequired();
         builder.Property(x => x.Type).HasConversion<EnumNameConverter<PostType>>().IsRequired();
 
