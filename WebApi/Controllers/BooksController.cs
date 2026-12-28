@@ -17,6 +17,11 @@ public sealed class BooksController
         this.bookAppService = bookAppService;
     }
 
+    [HttpGet("{id:guid}/details")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<BookDetailsDto>> GetDetails(Guid id, CancellationToken cancellationToken) =>
+        Ok(await bookAppService.GetDetails(Actor, id, cancellationToken));
+
     [HttpGet("GetByName")]
     [ResponseCache(NoStore = true)]
     public async Task<ActionResult<BookDto>> GetByName([FromQuery, Required] string name,

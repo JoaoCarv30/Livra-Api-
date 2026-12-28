@@ -57,6 +57,7 @@ public static class DependencyInjection
         services.AddMemoryCache();
         services.AddScoped<BookProviderSearchService>();
         services.AddScoped<BookLookupService>();
+        services.AddScoped<IBookDetailsRepository, BookDetailsRepository>();
         services.AddScoped<BookAppService>();
         services.AddScoped<IValidator<BookAvaliation>, BookAvaliationValidator>();
         services.AddScoped<BookAvaliationService>();

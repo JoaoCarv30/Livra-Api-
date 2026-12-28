@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Domain.Entities;
 using Domain.Enums;
 using Domain.Services;
+using Domain.Repositories;
 
 namespace Application.Crud;
 
@@ -40,9 +41,36 @@ public sealed record BookDto(
     SourceEnum Source,
     decimal? AverageRating);
 
-public sealed class BookAppService(BookService service, BookLookupService bookLookupService)
+public sealed record BookReviewDto(Guid Id, string ReviewerName, int Rating, string? Comment, DateTime CreatedAt);
+
+public sealed record BookDetailsDto(Guid Id, string Title, string Author, string? Description,
+    string? CoverImageSourceUrl, string? CoverImageObjectKey, int? TotalPages, decimal? AverageRating,
+    Guid? UserBookId, ReadingStatus? ReadingStatus, int? PagesRead, int? ProgressPercentage,
+    IReadOnlyList<BookReviewDto> Reviews);
+
+public sealed class BookAppService(BookService service, BookLookupService bookLookupService,
+    IBookDetailsRepository bookDetailsRepository)
     : CrudAppService<Book, BookInput, BookDto>(service)
 {
+    public async Task<BookDetailsDto> GetDetails(Guid actor, Guid bookId, CancellationToken cancellationToken)
+    {
+        var book = await bookDetailsRepository.Get(bookId, actor, cancellationToken)
+            ?? throw new ResourceNotFoundException();
+        var reading = book.Reading;
+        var progress = reading is null ? null : ReadingProgress.Calculate(reading.PagesRead, book.TotalPages);
+        var reviews = book.Reviews.Select(review =>
+        {
+            var name = string.Join(" ", new[] { review.ReviewerName?.Trim(), review.ReviewerLastName?.Trim() }
+                .Where(part => !string.IsNullOrEmpty(part)));
+            return new BookReviewDto(review.Id, name.Length == 0 ? "Leitor" : name,
+                review.Rating, review.Comment, review.CreatedAt);
+        }).ToList();
+
+        return new BookDetailsDto(book.Id, book.Title, book.Author, book.Description, book.CoverImageSourceUrl,
+            book.CoverImageObjectKey, book.TotalPages, book.AverageRating, reading?.UserBookId,
+            reading?.ReadingStatus, reading?.PagesRead, progress, reviews);
+    }
+
     public async Task<BookDto> GetByName(Guid actor, string name,
         CancellationToken cancellationToken, string? isbn = null)
     {

@@ -42,10 +42,7 @@ public sealed record UserBookLibraryDto(Guid Id, Guid BookId, string BookTitle, 
     ReadingStatus ReadingStatus, int PagesRead, int? TotalPages, string? CoverImageSourceUrl,
     string? CoverImageObjectKey)
 {
-    public int? ProgressPercentage => TotalPages is > 0
-        ? (int)Math.Round(Math.Clamp(PagesRead * 100m / TotalPages.Value, 0m, 100m),
-            MidpointRounding.AwayFromZero)
-        : null;
+    public int? ProgressPercentage => ReadingProgress.Calculate(PagesRead, TotalPages);
 }
 
 public sealed class UserBookAppService : CrudAppService<UserBook, UserBookInput, UserBookDto>

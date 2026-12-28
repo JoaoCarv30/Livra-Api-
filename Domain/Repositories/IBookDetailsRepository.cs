@@ -1,0 +1,17 @@
+using Domain.Enums;
+
+namespace Domain.Repositories;
+
+public sealed record BookReadingProgress(Guid UserBookId, ReadingStatus ReadingStatus, int PagesRead);
+
+public sealed record BookReview(Guid Id, string? ReviewerName, string? ReviewerLastName, int Rating,
+    string? Comment, DateTime CreatedAt);
+
+public sealed record BookDetails(Guid Id, string Title, string Author, string? Description,
+    string? CoverImageSourceUrl, string? CoverImageObjectKey, int? TotalPages, decimal? AverageRating,
+    BookReadingProgress? Reading, IReadOnlyList<BookReview> Reviews);
+
+public interface IBookDetailsRepository
+{
+    Task<BookDetails?> Get(Guid bookId, Guid userId, CancellationToken cancellationToken);
+}
