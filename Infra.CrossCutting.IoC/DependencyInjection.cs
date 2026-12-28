@@ -45,6 +45,9 @@ public static class DependencyInjection
         services.AddScoped<IPostLikeRepository, PostLikeRepository>();
         services.AddScoped<ICommunityRepository, CommunityRepository>();
         services.AddScoped<CommunityAppService>();
+        services.AddScoped<IReaderProfileRepository, ReaderProfileRepository>();
+        services.AddScoped<ReaderProfileService>();
+        services.AddScoped<ReaderProfileAppService>();
         services.AddScoped<IHomeRepository, HomeRepository>();
         services.AddScoped<ReadingActivityService>();
         services.AddScoped<HomeService>();

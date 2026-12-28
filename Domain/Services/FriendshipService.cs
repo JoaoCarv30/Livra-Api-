@@ -23,7 +23,7 @@ public sealed class FriendshipService(IFriendshipRepository friendships, IReposi
     private static readonly Expression<Func<Friendship, bool>> Accepted = f =>
         f.Status == FriendshipStatus.Accepted;
 
-    private static bool CanSend(Friendship? link, Guid actor, DateTime now) =>
+    internal static bool CanSend(Friendship? link, Guid actor, DateTime now) =>
         link == null || (link.Status == FriendshipStatus.Declined &&
             (link.RequesterId != actor || link.UpdatedAt <= now.AddHours(-24)));
 

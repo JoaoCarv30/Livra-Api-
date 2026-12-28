@@ -19,7 +19,7 @@ public sealed class CommunityAppService(ICommunityRepository repository)
             p.Rating, p.Content, p.HasSpoiler, p.CreatedAt, p.LikeCount, p.LikedByMe, p.CommentCount)).ToList();
     }
 
-    private static CommunityUserDto DisplayUser(ReaderSummary user)
+    internal static CommunityUserDto DisplayUser(ReaderSummary user)
     {
         var parts = $"{user.Name} {user.LastName}".Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length == 0) return new(user.Id, "Leitor", "L", null);

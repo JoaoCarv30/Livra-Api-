@@ -609,6 +609,37 @@
               }
             }
           ]
+        },
+        {
+          "name": "Perfil do leitor",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/readers/{{readerId}}/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "readers",
+                "{{readerId}}",
+                "profile"
+              ]
+            },
+            "header": [],
+            "description": "Use em readerId o user.id de uma publicação ou amizade."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Perfil do leitor', () => pm.expect(pm.response.json().user.id).to.eql(pm.variables.get('readerId')));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
