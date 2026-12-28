@@ -1,7 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Domain.Entities;
 using Domain.Enums;
-using Domain.Repositories;
 using Domain.Services;
 
 namespace Application.Crud;
@@ -45,23 +44,14 @@ public sealed record UserBookLibraryDto(Guid Id, Guid BookId, string BookTitle, 
     public int? ProgressPercentage => ReadingProgress.Calculate(PagesRead, TotalPages);
 }
 
-public sealed class UserBookAppService : CrudAppService<UserBook, UserBookInput, UserBookDto>
+public sealed class UserBookAppService(UserBookService userBookService)
+    : CrudAppService<UserBook, UserBookInput, UserBookDto>(userBookService)
 {
-    private readonly UserBookService userBookService;
-
-    private readonly IUserBookLibraryRepository libraryRepository;
-
-    public UserBookAppService(UserBookService userBookService, IUserBookLibraryRepository libraryRepository)
-        : base(userBookService)
-    {
-        this.userBookService = userBookService;
-        this.libraryRepository = libraryRepository;
-    }
 
     public async Task<IReadOnlyList<UserBookLibraryDto>> Filter(Guid actor, UserBookFilterDto filter,
         CancellationToken cancellationToken)
     {
-        var entries = await libraryRepository.Filter(actor, filter.Search, filter.ReadingStatus,
+        var entries = await userBookService.FilterLibrary(actor, filter.Search, filter.ReadingStatus,
             filter.Offset, filter.Limit, cancellationToken);
         return entries.Select(entry => new UserBookLibraryDto(entry.Id, entry.BookId, entry.BookTitle,
             entry.Author, entry.ReadingStatus, entry.PagesRead, entry.TotalPages, entry.CoverImageSourceUrl,

@@ -17,6 +17,13 @@ public sealed class BooksController
         this.bookAppService = bookAppService;
     }
 
+    [HttpGet("discover")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<IReadOnlyList<DiscoverBookDto>>> Discover(
+        CancellationToken cancellationToken, [FromQuery] string? title = null,
+        [FromQuery, Range(0, int.MaxValue)] int offset = 0, [FromQuery, Range(1, 100)] int limit = 25) =>
+        Ok(await bookAppService.Discover(Actor, title, offset, limit, cancellationToken));
+
     [HttpGet("{id:guid}/details")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<ActionResult<BookDetailsDto>> GetDetails(Guid id, CancellationToken cancellationToken) =>

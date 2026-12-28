@@ -11,7 +11,13 @@ public sealed record BookDetails(Guid Id, string Title, string Author, string? D
     string? CoverImageSourceUrl, string? CoverImageObjectKey, int? TotalPages, decimal? AverageRating,
     BookReadingProgress? Reading, IReadOnlyList<BookReview> Reviews);
 
+public sealed record DiscoverBook(Guid Id, string Title, string Author, string? CoverImageSourceUrl,
+    string? CoverImageObjectKey);
+
 public interface IBookDetailsRepository
 {
-    Task<BookDetails?> Get(Guid bookId, Guid userId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<DiscoverBook>> Discover(Guid userId, string? title, int offset, int limit,
+        CancellationToken cancellationToken);
+
+    Task<BookDetails?> GetDetails(Guid bookId, Guid userId, CancellationToken cancellationToken);
 }

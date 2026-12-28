@@ -72,9 +72,16 @@ public sealed class PublisherService(IRepository<Publisher> repository, IValidat
     }
 }
 
-public sealed class BookService(IRepository<Book> repository, IValidator<Book> validator)
+public sealed class BookService(IRepository<Book> repository, IValidator<Book> validator,
+    IBookDetailsRepository bookDetailsRepository)
     : CrudService<Book>(repository, validator)
 {
+    public Task<IReadOnlyList<DiscoverBook>> Discover(Guid actor, string? title, int offset, int limit,
+        CancellationToken cancellationToken) => bookDetailsRepository.Discover(actor, title, offset, limit, cancellationToken);
+
+    public async Task<BookDetails> GetDetails(Guid actor, Guid bookId, CancellationToken cancellationToken) =>
+        await bookDetailsRepository.GetDetails(bookId, actor, cancellationToken) ?? throw new ResourceNotFoundException();
+
     public Task<Book?> FindByTitle(string title, CancellationToken cancellationToken)
     {
         var normalizedTitle = title.Trim().ToUpperInvariant();
@@ -87,9 +94,14 @@ public sealed class BookService(IRepository<Book> repository, IValidator<Book> v
     }
 }
 
-public sealed class UserBookService(IRepository<UserBook> repository, IValidator<UserBook> validator)
+public sealed class UserBookService(IRepository<UserBook> repository, IValidator<UserBook> validator,
+    IUserBookLibraryRepository libraryRepository)
     : CrudService<UserBook>(repository, validator)
 {
+    public Task<IReadOnlyList<UserBookLibraryEntry>> FilterLibrary(Guid actor, string? search,
+        ReadingStatus? readingStatus, int offset, int limit, CancellationToken cancellationToken) =>
+        libraryRepository.Filter(actor, search, readingStatus, offset, limit, cancellationToken);
+
     public Task<IReadOnlyList<UserBook>> GetByUserId(Guid actor, Guid userId, CancellationToken cancellationToken)
     {
         if (actor != userId)

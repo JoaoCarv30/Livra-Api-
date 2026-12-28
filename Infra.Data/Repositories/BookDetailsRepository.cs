@@ -6,7 +6,24 @@ namespace Infra.Data.Repositories;
 
 public sealed class BookDetailsRepository(BaseContext database) : IBookDetailsRepository
 {
-    public Task<BookDetails?> Get(Guid bookId, Guid userId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<DiscoverBook>> Discover(Guid userId, string? title, int offset, int limit,
+        CancellationToken cancellationToken)
+    {
+        var query = database.Books.AsNoTracking().Where(book => !book.UserBooks.Any(entry => entry.UserId == userId));
+        if (!string.IsNullOrWhiteSpace(title))
+        {
+            var term = title.Trim().ToLowerInvariant();
+            query = query.Where(book => book.Title.ToLower().Contains(term));
+        }
+
+        return await query.OrderBy(book => book.Title).ThenBy(book => book.Id)
+            .Skip(offset).Take(limit)
+            .Select(book => new DiscoverBook(book.Id, book.Title, book.Author.Name,
+                book.CoverImageSourceUrl, book.CoverImageObjectKey))
+            .ToListAsync(cancellationToken);
+    }
+
+    public Task<BookDetails?> GetDetails(Guid bookId, Guid userId, CancellationToken cancellationToken)
     {
         var visibleReviews = database.BookAvaliations.Where(BookAvaliation.VisibleTo(userId));
 

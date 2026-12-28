@@ -2,7 +2,6 @@ using System.ComponentModel.DataAnnotations;
 using Domain.Entities;
 using Domain.Enums;
 using Domain.Services;
-using Domain.Repositories;
 
 namespace Application.Crud;
 
@@ -49,14 +48,23 @@ public sealed record BookDetailsDto(Guid Id, string Title, string Author, string
     Guid? UserBookId, ReadingStatus? ReadingStatus, int? PagesRead, int? ProgressPercentage,
     IReadOnlyList<BookReviewDto> Reviews);
 
-public sealed class BookAppService(BookService service, BookLookupService bookLookupService,
-    IBookDetailsRepository bookDetailsRepository)
+public sealed record DiscoverBookDto(Guid Id, string Title, string Author, string? CoverImageSourceUrl,
+    string? CoverImageObjectKey);
+
+public sealed class BookAppService(BookService service, BookLookupService bookLookupService)
     : CrudAppService<Book, BookInput, BookDto>(service)
 {
+    public async Task<IReadOnlyList<DiscoverBookDto>> Discover(Guid actor, string? title, int offset, int limit,
+        CancellationToken cancellationToken)
+    {
+        var books = await service.Discover(actor, title, offset, limit, cancellationToken);
+        return books.Select(book => new DiscoverBookDto(book.Id, book.Title, book.Author,
+            book.CoverImageSourceUrl, book.CoverImageObjectKey)).ToList();
+    }
+
     public async Task<BookDetailsDto> GetDetails(Guid actor, Guid bookId, CancellationToken cancellationToken)
     {
-        var book = await bookDetailsRepository.Get(bookId, actor, cancellationToken)
-            ?? throw new ResourceNotFoundException();
+        var book = await service.GetDetails(actor, bookId, cancellationToken);
         var reading = book.Reading;
         var progress = reading is null ? null : ReadingProgress.Calculate(reading.PagesRead, book.TotalPages);
         var reviews = book.Reviews.Select(review =>
